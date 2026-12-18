@@ -38,6 +38,12 @@ def rss(url, name):
     return [x for x in out if re.search(r'portal|transfer|commit|returning|re-sign|stay', x['t'], re.I)]
 
 
+def espn_news():
+    j = get_json('https://site.api.espn.com/apis/site/v2/sports/football/college-football/news?limit=100')
+    return [{'t': a['headline'].strip(), 'u': a['links']['web']['href'], 's': 'ESPN', 'at': a['published'][:16] + 'Z', 'k': 'news', 'h': None} for a in j['articles']
+            if a.get('links', {}).get('web', {}).get('href', '').startswith('https://') and re.search(r'portal|transfer|commit|returning|re-sign|stay', a['headline'], re.I)]
+
+
 def bluesky(q, pages=1):   # later pages need a login
     out, cur = [], None
     for _ in range(pages):
@@ -132,8 +138,9 @@ def main():
          'site:rotowire.com "News:" "transfer portal"', 'site:rotowire.com "News:" "enter portal"', 'site:rotowire.com "News:" "entering portal"', 'site:rotowire.com cfootball portal', 'site:rotowire.com cfootball "re-signing"']
     Q += [f'"transfer portal" football {w}' for w in ('"wide receiver"', '"running back"', '"tight end"', 'linebacker', 'cornerback', 'safety', '"defensive lineman"', '"offensive lineman"', 'edge', 'kicker')]
     jobs += [(f'news: {q}', lambda q=q: gnews(q, D)) for q in Q]
-    for n, u in (('On3', 'https://www.on3.com/feed/'), ('ESPN', 'https://www.espn.com/espn/rss/ncf/news'), ('CBS Sports', 'https://www.cbssports.com/rss/headlines/college-football/'), ('Yahoo Sports', 'https://sports.yahoo.com/college-football/rss/'), ('SB Nation', 'https://www.sbnation.com/rss/college-football/index.xml'), ('RotoWire', 'https://www.rotowire.com/rss/news.php?sport=CFB'), ('Saturday Down South', 'https://www.saturdaydownsouth.com/feed/'), ('The Athletic', 'https://www.nytimes.com/athletic/rss/college-football/')):
+    for n, u in (('On3', 'https://www.on3.com/feed/'), ('CBS Sports', 'https://www.cbssports.com/rss/headlines/college-football/'), ('Yahoo Sports', 'https://sports.yahoo.com/college-football/rss/'), ('SB Nation', 'https://www.sbnation.com/rss/college-football/index.xml'), ('RotoWire', 'https://www.rotowire.com/rss/news.php?sport=CFB'), ('Saturday Down South', 'https://www.saturdaydownsouth.com/feed/'), ('The Athletic', 'https://www.nytimes.com/athletic/rss/college-football/')):
         jobs.append((f'feed: {n}', lambda u=u, n=n: rss(u, n)))
+    jobs.append(('feed: ESPN', espn_news))
     bs = [(f'bluesky: {q}', lambda q=q: bluesky(q)) for q in ('"transfer portal" football', '"plans to enter" portal', '"entering the transfer portal"', '"in the portal" football', '"portal" "commits to"', '"transfer portal" quarterback', '"transfer portal" visit')]
     got = [x for r in pmap(safe, jobs, 6) for x in r]
     posts = [x for r in pmap(safe, bs, 2) for x in r]
