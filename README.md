@@ -16,9 +16,10 @@ Then open http://localhost:8791. The page checks for new data every two minutes.
 
 1. Create a GitHub repository and push this folder. Free Pages hosting needs a public repository.
 2. In the repository, open Settings, then Pages, and set Source to "GitHub Actions".
-3. Run "Update and publish" once from the Actions tab. It then runs every 30 minutes.
+3. In Settings, then Environments, create `next-update` with a wait timer of 25 minutes.
+4. Run "Update and publish" once from the Actions tab. Each run then starts the next one, so the site updates about every 27 minutes.
 
-GitHub often starts scheduled runs late, and it pauses schedules in a public repository after 60 days with no commits.
+GitHub's own schedule is too unreliable for this (it starts runs hours late or skips them), so it is only a backup that restarts the chain. To stop the updates, open the workflow in the Actions tab and choose "Disable workflow". GitHub also disables it after 60 days with no commits.
 
 ### Two optional keys
 

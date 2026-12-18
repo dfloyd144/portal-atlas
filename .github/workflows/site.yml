@@ -11,12 +11,12 @@ permissions:
   contents: read
   pages: write
   id-token: write
-concurrency:
-  group: site
-  cancel-in-progress: false
 jobs:
   site:
     runs-on: ubuntu-latest
+    concurrency:
+      group: site
+      cancel-in-progress: false
     timeout-minutes: 25
     environment:
       name: github-pages
@@ -65,3 +65,25 @@ jobs:
       - name: Publish
         id: publish
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+  next:
+    # GitHub starts scheduled runs hours late or skips them, so each run also starts the one after it. The wait is the timer on the
+    # "next-update" environment, which uses no machine time. The schedule above only restarts the chain if it ever breaks.
+    needs: site
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: next-update
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next update, unless a newer run will
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for try in 1 2 3; do
+            newest=$(gh run list -R "$GITHUB_REPOSITORY" --workflow site.yml --limit 1 --json databaseId --jq '.[0].databaseId') || { sleep 20; continue; }
+            if [ "$newest" != "$GITHUB_RUN_ID" ]; then echo "Run $newest is newer and carries on"; exit 0; fi
+            gh workflow run site.yml -R "$GITHUB_REPOSITORY" --ref main && exit 0
+            sleep 20
+          done
+          exit 1
