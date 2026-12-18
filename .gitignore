@@ -3,3 +3,5 @@ site/data/
 __pycache__/
 *.tmp
 .claude/
+data/x_state.json
+data/cfbd_portal.json

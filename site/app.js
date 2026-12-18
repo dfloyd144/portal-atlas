@@ -103,7 +103,7 @@ function drawRail() {
     head('Status', 'st'), chips('st', Object.entries(STATUS).map(([s, l]) => [s, l, p => p.st === s])),
     el('h4', {}, 'Could land at'), schoolPick('land', 'Could land at'),
     el('h4', {}, 'Leaving'), schoolPick('from', 'Leaving'),
-    head('Leaving conference', 'conf'), chips('conf', [...confs, 'FCS'].map(c => [c, c, p => confOf(p) === c])),
+    head('Leaving conference', 'conf'), chips('conf', [...confs, 'FCS'].map(c => [c, c === 'FCS' ? 'Below FBS' : c, p => confOf(p) === c])),
     head('Class in 2026', 'yr'), chips('yr', [1, 2, 3, 4].map(y => [y, YEAR[y], p => p.yr === y])),
     head('Recruiting stars', 'stars'), chips('stars', [5, 4, 3, 2, 0].map(s => [s, s ? `${s}★` : 'Unrated', p => (p.stars || 0) === s])),
     el('h4', {}, 'Lowest score'), el('div', { class: 'range' }, range, el('output', {}, F.min)),
@@ -266,7 +266,7 @@ function viewHow() {
     p('So the school at the top is usually not the final choice. With 138 schools to choose from, read these as odds, not predictions.'),
     h('What rumors are worth'), p(`Rumor weights were measured on ${u.players} of last winter’s transfers. Schools a player was reported visiting were the real destination ${f(u.mentions.visit.came_true)} of the time (${u.mentions.visit.n} cases). Schools a player was only linked to came true ${f(u.mentions.link.came_true)} of the time (${u.mentions.link.n} cases). Among the ${u.with_rumors} players with any rumor, using them moved the real school into the top 5 for ${f(u.rumored_players_with_weights.top5)}, up from ${f(u.rumored_players_facts_only.top5)}. That is a small sample, so these weights could shift.`),
     h('Sources'), el('ul', {}, li(`News headlines from ${D.read.feeds} searches and feeds, with one for every FBS school. Only the headline, outlet, time and link are kept.`), li('Bluesky posts, only from verified accounts or ones with a real following.'),
-      li(D.read.x ? 'X posts, through its official search service.' : 'X posts are not read yet, because X charges for that access. Each player has a link that searches X.'), li('Rosters and stats from ESPN and the sportsdataverse project (CC BY 4.0). Coaching changes from Wikipedia (CC BY-SA 4.0).')),
+      li(D.read.x ? 'X posts from national portal reporters, through its official search service.' : 'X posts are not read yet, because X charges for that access. Each player has a link that searches X.'), D.read.cfbd ? li('Portal entries from CollegeFootballData.com.') : null, li('Rosters and stats from ESPN and the sportsdataverse project (CC BY 4.0). Coaching changes from Wikipedia (CC BY-SA 4.0).')),
     p('Portal Atlas is an independent project, not affiliated with the NCAA, any school or any outlet. If a status looks wrong, trust the linked story.'))));
 }
 const VIEWS = { players: viewPlayers, feed: viewFeed, schools: viewSchools, how: viewHow };

@@ -13,7 +13,7 @@ NOW = dt.datetime.now(dt.timezone.utc); SEASON = 2026
 WINDOW = {'opens': '2027-01-04', 'closes': '2027-01-13'}
 # Outlets with named reporters and an editor. One report from any of these is enough; elsewhere (Yahoo mostly reprints others) it takes two
 # outlets with two different stories.
-TRUST = re.compile(r'^(ESPN|On3|247Sports|CBS Sports|Sports Illustrated|The Athletic|The New York Times|Rivals|FOX Sports|USA Today|AP News|NBC Sports|Bleacher Report|SB Nation|Saturday Down South|The .*(Times|Post|Tribune|News|Journal|Dispatch|Register|Star|Enquirer|Oklahoman|Tennessean|Advocate|Observer|Sentinel|Herald|State|Republican|Gazette|Globe|Inquirer|Coloradoan|Courier).*|.*(Tribune|Gazette|Journal|Herald|Times|Star|News|Democrat|Post|Wire|Register|Republic|Statesman|Chronicle|Dispatch|Courier|Leader|Observer|Sentinel|Free Press|Beacon|Enterprise).*|[KW][A-Z]{2,4}(-TV)?( .*)?|.*Athletics.*)$')
+TRUST = re.compile(r'^(ESPN|On3|247Sports|CBS Sports|RotoWire|Sports Illustrated|The Athletic|The New York Times|Rivals|FOX Sports|USA Today|AP News|NBC Sports|Bleacher Report|SB Nation|Saturday Down South|The .*(Times|Post|Tribune|News|Journal|Dispatch|Register|Star|Enquirer|Oklahoman|Tennessean|Advocate|Observer|Sentinel|Herald|State|Republican|Gazette|Globe|Inquirer|Coloradoan|Courier).*|.*(Tribune|Gazette|Journal|Herald|Times|Star|News|Democrat|Post|Wire|Register|Republic|Statesman|Chronicle|Dispatch|Courier|Leader|Observer|Sentinel|Free Press|Beacon|Enterprise|Spokesman-Review|Sports Net|Record|Union|Bee|Mercury|Citizen|Standard|Pioneer|Sun|World|Daily Memphian).*|[KW][A-Z]{2,4}(-TV)?( .*)?|.*Athletics.*)$')
 # local TV sites also carry a podcast network's shouted headlines ("USC DOWN TWO STARTERS | ..."); those are opinion, not reporting
 PODCAST = lambda x: bool(re.match(r'^([KW][A-Z]{2,4}\b|.*\.com$|.*(News|ABC|FOX|NBC|CBS) ?\d+|1[0-3][A-Za-z])', x['s'])) and bool(re.search(r'\b[A-Z]{5,}\b| \| ', x['t']))
 JUNK = re.compile(r'^(limapagi|cwibc)|\.(co\.id|ua|pw|xyz|info|biz|club|top|ru|id|cn)\b|[^\x00-\x7f]{2,}|^(NewsBreak|AOL)', re.I)
@@ -32,7 +32,7 @@ for c in J('coaching.json').get(str(SEASON), []):
 
 ev = defaultdict(list)
 for x in items:
-    for r in R.read(x['t'], x.get('h')): ev[r['p']['id']].append((x, r))
+    for r in (R.short(x['t']) if x['s'] == 'RotoWire' else R.read(x['t'], x.get('h'))): ev[r['p']['id']].append((x, r))
 
 
 count = lambda l: voices((a[0]['s'], a[0]['t']) for a in l)   # separate reports, not reprints
@@ -40,7 +40,7 @@ count = lambda l: voices((a[0]['s'], a[0]['t']) for a in l)   # separate reports
 
 def verdict(i, e):
     """Status of one player from everything read about them, newest firm report first."""
-    e = sorted(e, key=lambda a: a[0]['at']); good = lambda a: (bool(TRUST.match(a[0]['s'])) and not PODCAST(a[0])) or a[0]['k'] == 'x'
+    e = sorted(e, key=lambda a: a[0]['at']); good = lambda a: (bool(TRUST.match(a[0]['s'])) and not PODCAST(a[0])) or a[0]['k'] in ('x', 'list')
     def enough(l): return any(good(a) for a in l) or count(l) >= 2
     # once one report names the school or position, the others about the same name count too
     if any(a[1]['sure'] for a in e): e = [(x, {**r, 'sure': not r['clash']}) for x, r in e]
@@ -53,7 +53,7 @@ def verdict(i, e):
         to = Counter(a[1]['schools'][0][0] for a in com if a[0]['at'] >= port[0][0]['at']).most_common(1)
         if to:
             l = [a for a in com if a[1]['schools'][0][0] == to[0][0]]
-            if count(l) >= 2 or (to[0][1] >= 1 and any(re.match(r'ESPN|On3|247Sports|CBS Sports', a[0]['s']) for a in l)): return 'committed', l, to[0][0]
+            if count(l) >= 2 or (to[0][1] >= 1 and any(re.match(r'ESPN|On3|247Sports|CBS Sports|CollegeFootballData', a[0]['s']) or a[0]['k'] == 'x' for a in l)): return 'committed', l, to[0][0]
     last = lambda l: l[-1][0]['at'] if l and enough(l) else ''
     best = max((last(port), 'portal', port), (last(stay), 'staying', stay), (last(draft), 'draft', draft), key=lambda a: a[0])
     if best[0]:
@@ -62,10 +62,23 @@ def verdict(i, e):
         out_ = any(re.search(r'\b(withdraw|withdrew|out of (the )?(transfer )?portal|reverses? course)', a[0]['t'], re.I) for a in best[2])
         if best[1] != 'portal' and not out_ and enough(port) and count(best[2]) == 1 and count(port) >= 3: return 'portal', port, None
         if best[1] == 'portal' and enough(stay) and count(stay) > 2 * count(port): return 'staying', stay, None
+        if best[1] == 'portal' and enough(stay) and all(a[0]['s'] == 'RotoWire' for a in port): return 'staying', stay, None   # it passes on others' reports, so alone it does not overrule one
         return best[1], best[2], None
     soft = [a for a in e if a[1]['status'] == 'portal' and a[1]['sure']]   # firm reports that fell short of the bar count here too
     if count(soft) >= (2 if any(good(a) for a in soft) else 3): return 'rumor', soft, None
     return None, [], None
+
+
+# CollegeFootballData's portal list, when there is a key: matched on name and school together
+f = DATA / 'cfbd_portal.json'; key = lambda n, t: (nkey(re.sub(r'\b(Jr|Sr|II|III|IV|V)\b\.?', '', n)), nkey(t or ''))
+if f.exists():
+    byk = {key(p['name'], p['team']): p for p in ps}
+    for n, frm, to, when in json.loads(f.read_text(encoding='utf-8'))['rows']:
+        p = byk.get(key(n, fix(frm or '')))
+        if not p: continue
+        to = fix(to) if to else None; x = {'t': f"{p['name']} is in the transfer portal list", 'u': 'https://collegefootballdata.com/', 's': 'CollegeFootballData', 'at': (when or NOW.strftime('%Y-%m-%d')) + 'T12:00Z', 'k': 'list'}
+        r = {'p': p, 'status': 'portal', 'firm': True, 'sure': True, 'clash': False, 'list': False, 'schools': []}; ev[p['id']].append((x, r))
+        if to and to != p['team']: ev[p['id']].append(({**x, 't': f"{p['name']} is listed as committed to {to}"}, {**r, 'status': 'committed', 'schools': [(to, 'commit')]}))
 
 
 norm = NormalDist(); rows = []
@@ -73,7 +86,7 @@ for i, e in ev.items():
     st, l, to = verdict(i, e)
     if st: rows.append((P[i], st, l, to, sorted(e, key=lambda a: a[0]['at'])))
 active = [r for r in rows if r[1] in ('portal', 'rumor', 'committed')]
-srcs = {r[0]['id']: count(r[4]) for r in rows}
+srcs = {r[0]['id']: count([a for a in r[4] if a[0]['k'] != 'list']) for r in rows}   # being on a list is not coverage
 lb = [math.log1p(srcs[r[0]['id']]) for r in active]; mb = sum(lb) / len(lb); sb = (sum((x - mb) ** 2 for x in lb) / len(lb)) ** .5 or 1
 rr = report['rating']; BUZZ = 0.6   # measured on last winter's window: coverage added to the model at about this weight
 raws = [r[0]['raw'] for r in active if r[0].get('raw') is not None]; mr = sum(raws) / len(raws); sr = (sum((x - mr) ** 2 for x in raws) / len(raws)) ** .5
@@ -112,7 +125,8 @@ def odds(p, e):
 
 # A player's transfer is the subject here, not his legal or medical history: such headlines keep their link but not their wording
 LEGAL = re.compile(r"\b(arrest(s|ed)?|felony|misdemeanor|charge[sd]?|lawsuit|sues?|assault|police|jail|court|dui|accus(es|ed|ations?)|alleged(ly)?|allegations?|indict(ed|ment)?|died|death|dies|cancer|suicide|pregnan\w*)\b", re.I)
-shown = lambda x: f"Story at {x['s']}" if LEGAL.search(x['t']) else x['t']
+# X lets sites link to posts but not republish them in bulk, so a post shows as its author and a link
+shown = lambda x: f"Post by {x['s']} on X" if x['k'] == 'x' else f"Story at {x['s']}" if LEGAL.search(x['t']) else x['t']
 ORD = {'portal': 0, 'committed': 0, 'rumor': 1, 'staying': 2, 'draft': 3}; out, pull = [], defaultdict(list)
 for p, st, l, to, e in rows:
     news = []; seen = set()
@@ -151,10 +165,10 @@ for x in sorted(items, key=lambda x: x['at'], reverse=True):
     if not rs or k in seen: continue
     if LEGAL.search(x['t']): continue
     seen.add(k); kind = next((s for s in ('committed', 'portal', 'staying', 'draft') if any(r['status'] == s and r['firm'] for r in rs)), 'rumor')
-    feed.append({'t': x['t'], 'u': x['u'], 's': x['s'], 'at': x['at'], 'k': x['k'], 'w': kind, 'p': [r['p']['id'] for r in rs][:6], 'to': sorted({tid[s] for r in rs for s, _ in r['schools'] if s in tid})[:6]})
+    feed.append({'t': shown(x), 'u': x['u'], 's': x['s'], 'at': x['at'], 'k': x['k'], 'w': kind, 'p': [r['p']['id'] for r in rs][:6], 'to': sorted({tid[s] for r in rs for s, _ in r['schools'] if s in tid})[:6]})
     if len(feed) >= 400: break
 log = J('collect_log.json')
-doc = {'at': NOW.strftime('%Y-%m-%dT%H:%M:%SZ'), 'window': WINDOW, 'season': SEASON, 'players': out, 'teams': T, 'feed': feed, 'labels': D.LABEL, 'read': {'items': len(items), 'feeds': log['feeds'], 'failed': len(log['failed']), 'x': log['x'], 'collected': log['at']},
+doc = {'at': NOW.strftime('%Y-%m-%dT%H:%M:%SZ'), 'window': WINDOW, 'season': SEASON, 'players': out, 'teams': T, 'feed': feed, 'labels': D.LABEL, 'read': {'items': len(items), 'feeds': log['feeds'], 'failed': len(log['failed']), 'x': log['x'], 'cfbd': log.get('cfbd', 0), 'collected': log['at']},
        'report': {'destination': report['destination'], 'rumors': rum['report'], 'rating': {'all': rr['all'], 'by_position': rr['by_position']}, 'weights': {'buzz': BUZZ, 'link': rum['link'], 'visit': rum['visit']}}}
 def clean(v):
     """NaN is legal in Python's JSON but not in a browser's."""

@@ -20,7 +20,12 @@ Then open http://localhost:8791. The page checks for new data every two minutes.
 
 GitHub often starts scheduled runs late, and it pauses schedules in a public repository after 60 days with no commits.
 
-To add X (Twitter), save a paid API key as a repository secret named `X_BEARER_TOKEN`. That part has not been tested with a real key.
+### Two optional keys
+
+Add either one in the repository's Settings, under Secrets and variables, then Actions. Both are tested only with made-up replies (`tests/test_sources.py`), not yet with a real key.
+
+- `CFBD_API_KEY` (free): CollegeFootballData's list of portal entries, read every three hours, about 240 of the free tier's 1,000 calls a month. Projects that share a key share its quota.
+- `X_BEARER_TOKEN` (paid): portal posts from the reporters in `data/x_accounts.json`. X charges $0.005 per post read, and reading stops at 200 posts a day, so at most about $1 a day. The site links to X posts and does not show their text. X also requires deleted posts to be removed within 24 hours of a request, so clear any such post from `data/items.json`.
 
 ## How it fits together
 
@@ -44,4 +49,4 @@ Tested on last winter's transfers, which the models had not seen. The site's "Ho
 
 ## Sources
 
-Headlines: Google News, On3, ESPN, CBS Sports, Yahoo Sports, SB Nation and Bluesky. Only the headline, outlet, time and link are kept. Rosters, recruiting and stats: ESPN and [sportsdataverse](https://github.com/sportsdataverse) (CC BY 4.0). Coaching changes: Wikipedia (CC BY-SA 4.0).
+Headlines: Google News, On3, ESPN, CBS Sports, RotoWire, The Athletic, Saturday Down South, Yahoo Sports, SB Nation and Bluesky. Only the headline, outlet, time and link are kept. Rosters, recruiting and stats: ESPN and [sportsdataverse](https://github.com/sportsdataverse) (CC BY 4.0). Coaching changes: Wikipedia (CC BY-SA 4.0).

@@ -19,8 +19,8 @@ POSW = {g: re.compile(r'\b(' + '|'.join(sorted(set(v.split()) | ({'running back'
 
 STAY = re.compile(r"\b(re-?signs?|returning (to|for|as)|will return|set to return|to return|is returning|announces? (his )?return|opts? to (stay|return)|(is|are)? ?staying|stays? (put|with|home|at)|withdraws?|(will not|won't|not) (enter|transfer|entering|leaving)|denies|shuts? down|runs? it back|coming back|back for 2027|signs? (new deal|extension)|(takes?|pulls?|withdraws?) (his )?name out of (the )?(transfer )?portal|refutes?|removes? (his )?name)\b")
 DRAFT = re.compile(r'\b(declares?|declared|declaring)\b.*\bdraft\b|\b(enter(s|ing)?|headed|heading|off) (to )?(the )?(2027 )?nfl( draft)?\b')
-ENTER = re.compile(r"\b(enter(s|ed|ing)?|hits?|hitting|in|into|joins?|jumps?|jumping|heads?|heading|headed|head|test(s|ing)?|to|opt(s|ing) for|explor(e|es|ing)|via)\b[^.;|]{0,45}\bportal\b|\b(will|to|plans? to|intends? to|set to|opts? to|elects? to|decides? to|going to) transfer\b|\btransferring (from|out|after|again)\b|\bportal (entry|entrant|bound|decision)\b|\bloses?\b.*\b(to|in)\b.*\bportal\b|\bportal (departures|exodus)\b|\b(leav(es|ing)|depart(s|ing)|parts? ways)\b.*\b(portal|program)\b")
-FIRM = re.compile(r"\b(plans? to|planning to|intends? to|enters|entered|entering|to enter|will enter|will transfer|set to (enter|hit|transfer|leave)|hits|to (transfer|hit|leave)|(is )?leaving|lea(ves|ving)\b.*\bfor (the )?(ncaa )?(transfer )?portal|joins\b.*\bportal (departures|exodus)|loses?\b.*\bto (the )?(ncaa )?(transfer )?portal|in the (ncaa )?(transfer )?portal|announces?|announced|is transferring|officially)\b")
+ENTER = re.compile(r"\b(enter(s|ed|ing)?|hits?|hitting|in|into|joins?|jumps?|jumping|heads?|heading|headed|head|test(s|ing)?|to|opt(s|ing) for|explor(e|es|ing)|via)\b[^.;|]{0,45}\bportal\b|\b(will|to|plans? to|intends? to|set to|opts? to|elects? to|decides? to|going to) transfer\b|\btransferring (from|out|after|again)\b|\bportal (entry|entrant|bound|decision)\b|\bloses?\b.*\b(to|in)\b.*\bportal\b|\bportal (departures|exodus)\b|\bplanning\b.{0,20}\b(portal|transfer) (move|entry|exit)\b|\b(leav(es|ing)|depart(s|ing)|parts? ways)\b.*\b(portal|program)\b")
+FIRM = re.compile(r"\b(plans? to|planning to|intends? to|enters|entered|entering|to enter|will enter|will transfer|set to (enter|hit|transfer|leave)|planning\b.{0,20}\b(portal|transfer) (move|entry|exit)|(headed|heading) (for|to|into) (the )?(ncaa )?(transfer )?portal|hits|to (transfer|hit|leave)|(is )?leaving|lea(ves|ving)\b.*\bfor (the )?(ncaa )?(transfer )?portal|joins\b.*\bportal (departures|exodus)|loses?\b.*\bto (the )?(ncaa )?(transfer )?portal|in the (ncaa )?(transfer )?portal|announces?|announced|is transferring|officially)\b")
 SOFT = re.compile(r"\b(could|might|may|if|considering|contemplating|mulling|rumou?r(s|ed)?|speculation|candidates?|potential(ly)?|should|would|likely|watch|eyeing|uncertain|undecided|weighing|future|what if|who could|expected to)\b")
 COMMIT = re.compile(r"\b(commits?|committed|commitment|signs?|signed|signing|pledges?|transfers?|transferring|headed|heading|picks?|picked|chooses?|chose|lands?|landed|lands at|joins?|joining|flips?|adds?|gets?|secures?|bolsters?)\b")
 COMMIT_TO = re.compile(r"\b(commits?|committed|signs?|signed|signing|pledges?|transfers?|transferring|headed|heading|flips?) (to|with|for) (the )?")
@@ -91,6 +91,20 @@ class Reader:
             t = next(iter(tm)); c = {p['id']: (p, x) for x in w for p in self.last.get((t, x), []) if x not in self.teamwords and POSW[p['g']].search(text)}
             if len(c) == 1: p, x = next(iter(c.values())); out.append((p, True, True, x))
         return out
+
+    def short(self, title):
+        """RotoWire's "Miles Burris News: Entering transfer portal". The school is rarely named, so the full name has to belong to exactly
+        one quarterback, back, receiver or tight end (all RotoWire covers) and to nobody else on any roster."""
+        m = re.match(r"(.{4,40}?)(?: News| Injury)?: (.+)$", title.replace('’', "'"))
+        c = self.byname.get(nkey(m.group(1)), []) if m else []
+        if len(c) != 1 or c[0]['g'] not in ('QB', 'RB', 'WR', 'TE'): return []
+        p, low = c[0], m.group(2).lower(); st, firm, schools = None, not SOFT.search(low), []
+        T = [t for t, _, _ in self.teams_in(nkey(low))]; to = next((t for t in T if t != p['team']), None)
+        if re.search(r'\b(withdraw\w*|out of (the )?(transfer )?portal|won\'t (enter|transfer)|not (entering|transferring))\b', low) or (p['team'] in T and re.search(r'\b(re-?sign\w*|stay\w*|return\w*|remain\w*) (with|at|to|in)\b', low)): st = 'staying'
+        elif re.search(r'\bportal\b|\bto transfer\b', low): st = 'portal' if re.search(r'\b(enter\w*|hit\w*|in|into|to transfer|join\w*|head\w*|explor\w*|test\w*)\b', low) else 'mention'
+        elif to and re.search(r'\b(commit\w*|transfer\w*|sign\w*|pledg\w*) (to|with)\b', low): st, schools = 'committed', [(to, 'commit')]
+        elif re.search(r'\bdeclar\w* for\b.*\bdraft\b', low): st = 'draft'
+        return [{'p': p, 'status': st, 'firm': firm and st != 'mention', 'sure': bool(p['t']), 'clash': False, 'list': False, 'schools': schools}] if st else []   # below FBS it needs a second report that names the school
 
     def read(self, title, hint=None):
         """-> [{player, status, firm, sure, schools: [(school, kind)]}] for one headline or post."""

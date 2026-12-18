@@ -33,25 +33,31 @@ jobs:
           path: |
             data/items.json
             data/collect_log.json
+            data/x_state.json
+            data/cfbd_portal.json
           key: headlines-${{ github.run_id }}
           restore-keys: headlines-
       - name: Reader tests
-        run: python tests/test_reader.py
+        run: python tests/test_reader.py && python tests/test_sources.py
       - name: Read the news (a full month the first time, two days after that)
         run: python pipeline/collect.py --days ${{ steps.saved.outputs.cache-matched-key && '2' || '35' }}
         env:
           X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
-      - name: Build the page's data
-        run: python pipeline/build.py
-      - name: Check it before publishing
-        run: python tests/test_data.py
+          CFBD_API_KEY: ${{ secrets.CFBD_API_KEY }}
       - name: Save the headlines for the next run
+        if: always()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             data/items.json
             data/collect_log.json
+            data/x_state.json
+            data/cfbd_portal.json
           key: headlines-${{ github.run_id }}
+      - name: Build the page's data
+        run: python pipeline/build.py
+      - name: Check it before publishing
+        run: python tests/test_data.py
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:

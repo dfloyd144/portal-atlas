@@ -9,7 +9,7 @@ tid = {t['name']: i for i, t in teams.items()}
 P = [('1', 'CJ Bailey', 'NC State', 'QB'), ('2', 'Jackson Cantwell', 'Miami', 'OL'), ('3', 'Demond Williams Jr.', 'Washington', 'QB'), ('4', 'Isaac Smith', 'Mississippi State', 'S'), ('5', 'Isaac Smith', 'Michigan State', 'EDGE'), ('6', 'Mason Heintschel', 'Pittsburgh', 'QB'),
      ('7', 'Kameryn Crawford', 'USC', 'EDGE'), ('8', 'DJ Lagway', 'Baylor', 'QB'), ('9', 'Marcel Reed', 'Texas A&M', 'QB'), ('10', 'Alberto Mendoza', 'Georgia Tech', 'QB'), ('11', 'Will Hammond', 'Texas Tech', 'QB'), ('12', 'Drew Mestemaker', 'Oklahoma State', 'QB'), ('13', 'Quintrevion Wisner', 'Florida State', 'RB'), ('14', 'Gio Lopez', 'Wake Forest', 'QB'), ('15', 'Ashton Taylor', 'Middle Tennessee', 'DB'), ('16', 'Jared Curtis', 'Vanderbilt', 'QB'), ('17', 'Kip Lewis', 'Oklahoma', 'LB'), ('18', 'Ashton Daniels', 'Florida State', 'QB'), ('19', 'Malachi Marshall', 'Florida State', 'QB'),
      ('20', 'Chris Henry Jr.', 'Ohio State', 'WR'), ('21', 'JaQuail Smith', 'Colorado', 'RB'), ('22', 'BJ Williams', 'Pittsburgh', 'OL'), ('23', 'Greg Wilfred', 'West Virginia', 'WR'), ('24', 'AJ Ia', 'Arizona State', 'TE'), ('25', 'James Madison II', 'UTSA', 'WR'), ('26', 'Michael Scott', 'James Madison', 'WR'), ('27', 'Fran Brown Jr.', 'Syracuse', 'LS'),
-     ('28', 'Dante Moore', 'Oregon', 'QB'), ('29', 'Dylan Raiola', 'Oregon', 'QB'), ('30', 'Aidan Chiles', 'Northwestern', 'QB'), ('31', 'Malik Washington', 'Maryland', 'QB'), ('32', 'Jide Abasiri', 'USC', 'DL'), ('33', 'Mikey Munn', 'South Dakota', 'DB'), ('34', 'Devin Murphy', 'Northern Arizona', 'DL'), ('35', 'LaDainian Fields', 'Oklahoma State', 'CB'), ('36', 'Tylik Hill', 'Syracuse', 'RB')]
+     ('28', 'Dante Moore', 'Oregon', 'QB'), ('29', 'Dylan Raiola', 'Oregon', 'QB'), ('30', 'Aidan Chiles', 'Northwestern', 'QB'), ('31', 'Malik Washington', 'Maryland', 'QB'), ('32', 'Jide Abasiri', 'USC', 'DL'), ('33', 'Mikey Munn', 'South Dakota', 'DB'), ('34', 'Devin Murphy', 'Northern Arizona', 'DL'), ('35', 'LaDainian Fields', 'Oklahoma State', 'CB'), ('36', 'Tylik Hill', 'Syracuse', 'RB'), ('37', "Ka'Morreun Pimpton", 'TCU', 'TE')]
 R = Reader([{'id': i, 'name': n, 'team': t, 't': tid.get(t), 'g': GROUP[p]} for i, n, t, p in P], teams, fcs_names=['Northern Arizona', 'South Dakota'], coaches=['Fran Brown'])
 C = [('NC State quarterback CJ Bailey plans to enter NCAA transfer portal', '1', 'portal', True, []),
      ('Sources: Miami OL Jackson Cantwell plans to enter transfer portal', '2', 'portal', True, []),
@@ -52,6 +52,8 @@ C = [('NC State quarterback CJ Bailey plans to enter NCAA transfer portal', '1',
      ('Rutgers Football CB Mikey Munn plans to enter the Transfer Portal', '33', 'portal', False, []),
      ('Northern Arizona star edge rusher Devin Murphy entering transfer portal', '34', 'portal', True, []),
      ('Will LaDainian Fields return to Oklahoma State football or enter NFL Draft? DB has options', '35', 'draft', False, []),
+     ('TCU TE Ka’Morreun Pimpton planning transfer portal move', '37', 'portal', True, []),
+     ('Leap Frog: TCU Tight End Ka’Morreun Pimpton Headed For Transfer Portal', '37', 'portal', True, []),
      ('Syracuse RB Tylik Hill will reportedly enter transfer portal', '36', 'portal', True, []),
      ('Baylor QB DJ Lagway withdraws from transfer portal, will return to Baylor', '8', 'staying', True, [])]
 bad = 0
@@ -59,4 +61,10 @@ for title, pid, st, firm, sch in C:
     r = R.read(title); got = r[0] if r else None
     ok = (got is None) if pid is None else bool(got and got['p']['id'] == pid and got['status'] == st and got['firm'] == firm and (sch is None or {s for s, _ in got['schools']} == set(sch)))
     if not ok: bad += 1; print('FAIL', title, '->', got and (got['p']['id'], got['status'], got['firm'], got['schools']))
+S = [("Ka'Morreun Pimpton News: Entering transfer portal", '37', 'portal', True), ("Ka'Morreun Pimpton Injury: Set to enter transfer portal", '37', 'portal', True), ("Ka'Morreun Pimpton News: Expected to explore portal", '37', 'portal', False), ("Ka'Morreun Pimpton: Won't enter portal", '37', 'staying', True),
+     ("Ka'Morreun Pimpton: Re-signing with TCU", '37', 'staying', True), ("Ka'Morreun Pimpton News: Commits to Oklahoma", '37', 'committed', True), ("Ka'Morreun Pimpton News: Scores twice in loss", None, None, None), ('Josh Jacobs: Returns to practice Friday', None, None, None), ('Somebody Unknown News: Entering transfer portal', None, None, None)]
+for title, pid, st, firm in S:
+    r = R.short(title); got = r[0] if r else None
+    if not ((got is None) if pid is None else bool(got and got['p']['id'] == pid and got['status'] == st and got['firm'] == firm)): bad += 1; print('FAIL', title, '->', got and (got['p']['id'], got['status'], got['firm']))
+C += S
 print(len(C) - bad, 'of', len(C), 'headlines read correctly'); sys.exit(bad > 0)
