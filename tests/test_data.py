@@ -15,4 +15,12 @@ for p in P:
         s = sum(p['odds'].values()); check(0.9 < s < 1.01, f'{n}: chances add to {s:.2f}'); check(p['t'] not in p['odds'], f'{n}: current school in the list'); check([x['p'] for x in p['dest']] == sorted((x['p'] for x in p['dest']), reverse=True), f'{n}: list out of order')
     if p['st'] == 'committed': check(p.get('to') and p['to'] != p['t'], f'{n}: committed nowhere')
 r = [p['rank'] for p in P if 'rank' in p]; check(sorted(r) == list(range(1, len(r) + 1)), 'ranks have gaps')
+# every player and school has its own address, and the page behind it exists and is filled in
+for kind, L in (('player', P), ('school', list(T.values()))):
+    check(len({x['slug'] for x in L}) == len(L), f'two {kind}s share an address')
+    for x in L:
+        f = ROOT / f"site/{kind}/{x['slug']}/index.html"
+        if not (x['slug'] and f.exists()): bad.append(f"{x['n']}: no page"); continue
+        s = f.read_text(encoding='utf-8'); check('{{' not in s and '/app.js?v=' in s and '<h1>' in s, f"{x['n']}: page not filled in")
+for f in ('index.html', '404.html', 'sitemap.xml', 'schools/index.html', 'news/index.html', 'my-schools/index.html', 'how-it-works/index.html'): check((ROOT / 'site' / f).exists(), f'{f} is missing')
 print('\n'.join(bad[:20]) if bad else f'{len(P)} players and {len(T)} schools pass'); sys.exit(bool(bad))

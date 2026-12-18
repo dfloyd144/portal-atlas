@@ -10,7 +10,7 @@ run = lambda *a: subprocess.run([sys.executable, '-X', 'utf8', *a], cwd=ROOT).re
 def once(days):
     t = time.time()
     if run('pipeline/collect.py', '--days', str(days)): print('Collecting failed; rebuilding from the headlines already saved.')
-    bad = run('pipeline/build.py') or run('tests/test_data.py')
+    bad = run('pipeline/build.py') or run('pipeline/pages.py') or run('tests/test_data.py')
     print(f"{'NOT updated' if bad else 'Updated'} in {time.time() - t:.0f} s", flush=True); return bad
 
 

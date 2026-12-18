@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>{{title}}</title>
+  <meta name="description" content="{{desc}}">
+  {{robots}}
+  <meta property="og:site_name" content="{{name}}">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{desc}}">
+  <meta property="og:type" content="website">
+  <meta name="application-name" content="{{name}}">
+  <meta name="base" content="{{base}}">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="{{base}}icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{base}}style.css?v={{v}}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the list</a>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="{{base}}">{{name}}</a>
+      <nav aria-label="Main">
+        <a href="{{base}}" data-nav="home">Players</a>
+        <a href="{{base}}schools/" data-nav="schools">Schools</a>
+        <a href="{{base}}news/" data-nav="news">News</a>
+        <a href="{{base}}my-schools/" data-nav="mine">My schools</a>
+      </nav>
+      <p class="state"><strong id="window"></strong><span id="updated"></span></p>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap pre">
+{{body}}
+    </div>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p><a href="{{base}}how-it-works/">How it works</a></p>
+      <p>{{name}} is an independent project, not affiliated with the NCAA, any school or any outlet. Statuses come from news reports. If one looks wrong, trust the linked story.</p>
+    </div>
+  </footer>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="{{base}}app.js?v={{v}}"></script>
+</body>
+</html>

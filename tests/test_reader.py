@@ -56,6 +56,8 @@ C = [('NC State quarterback CJ Bailey plans to enter NCAA transfer portal', '1',
      ('Leap Frog: TCU Tight End Ka’Morreun Pimpton Headed For Transfer Portal', '37', 'portal', True, []),
      ('Syracuse RB Tylik Hill will reportedly enter transfer portal', '36', 'portal', True, []),
      ('Baylor QB DJ Lagway withdraws from transfer portal, will return to Baylor', '8', 'staying', True, [])]
+R.namesakes(['LSU DC Greg Wilfred officially departing for Ohio State', 'Kentucky QB enters portal'])   # a coach with a player's name
+C += [("Buckeyes Target LSU Transfers After Adding Greg Wilfred", None, None, None, None), ("West Virginia WR Greg Wilfred plans to enter transfer portal", "23", "portal", True, [])]
 bad = 0
 for title, pid, st, firm, sch in C:
     r = R.read(title); got = r[0] if r else None

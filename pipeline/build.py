@@ -30,7 +30,7 @@ for c in J('coaching.json').get(str(SEASON), []):
     t = tid.get(fix(c['school']))
     if t in ctx and not c['interim'] and c['coach'] != 'TBA': ctx[t]['coach'] = [c['coach'], fix(c['from']), c['role']]; ctx[t]['hires'].append([SEASON, fix(c['from'])])
 
-ev = defaultdict(list)
+R.namesakes(x['t'] for x in items); ev = defaultdict(list)
 for x in items:
     for r in (R.short(x['t']) if x['s'] == 'RotoWire' else R.read(x['t'], x.get('h'))): ev[r['p']['id']].append((x, r))
 
@@ -153,11 +153,14 @@ for n, o in enumerate(main): o['rank'] = n + 1
 for g in {o['g'] for o in out}:
     for n, o in enumerate(sorted([o for o in out if o['g'] == g and o['st'] in ('portal', 'committed')], key=lambda o: -o['score'])): o['prank'] = n + 1
 out.sort(key=lambda o: (ORD[o['st']], o.get('rank', 9999), -o['score']))
+# web addresses: name and school, with the roster number added only if two players would share one
+addr = lambda s: re.sub(r'[^a-z0-9]+', '-', nkey(s.replace('&', ''))).strip('-'); dup = Counter(addr(f"{o['n']} {o['team']}") for o in out)
+for o in out: s = addr(f"{o['n']} {o['team']}"); o['slug'] = s if dup[s] == 1 else f"{s}-{o['id']}"
 inn, outg = defaultdict(list), defaultdict(list)
 for o in out:
     if o['st'] in ('portal', 'committed') and o['t']: outg[o['t']].append(o['id'])
     if o['st'] == 'committed' and o.get('to') in teams: inn[o['to']].append(o['id'])
-T = {t: {'n': v['name'], 'full': v['full'], 'ab': v['abbr'], 'c': v['color'], 'conf': v['conf'].get(str(SEASON), ''), 'out': len(outg[t]), 'in': len(inn[t]), 'exp': round(sum(q for q, _ in pull[t]), 1), 'tg': [[i, round(q, 4)] for q, i in sorted(pull[t], reverse=True)[:12]],
+T = {t: {'n': v['name'], 'slug': addr(v['name']), 'full': v['full'], 'ab': v['abbr'], 'c': v['color'], 'conf': v['conf'].get(str(SEASON), ''), 'out': len(outg[t]), 'in': len(inn[t]), 'exp': round(sum(q for q, _ in pull[t]), 1), 'tg': [[i, round(q, 4)] for q, i in sorted(pull[t], reverse=True)[:12]],
          **({'hc': ctx[t]['coach']} if t in ctx and ctx[t]['coach'] else {})} for t, v in teams.items() if t in ctx}
 keep = {o['id'] for o in out}; feed = []; seen = set()
 for x in sorted(items, key=lambda x: x['at'], reverse=True):

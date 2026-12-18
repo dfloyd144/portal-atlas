@@ -5,3 +5,10 @@ __pycache__/
 .claude/
 data/x_state.json
 data/cfbd_portal.json
+# written by pipeline/pages.py
+site/*.html
+site/*/index.html
+site/player/
+site/school/
+site/sitemap.xml
+site/robots.txt

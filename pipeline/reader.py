@@ -51,7 +51,7 @@ class Reader:
         self.byname.pop('', None)
         # names that mean someone else in a headline: head coaches, and schools named after people (James Madison, Sam Houston)
         for n in [nkey(c) for c in coaches] + [nkey(v[k]) for v in teams.values() for k in ('name', 'loc')]: self.byname.pop(n, None)
-        self.last = defaultdict(list)
+        self.shared = set(); self.last = defaultdict(list)
         for p in players:
             k = nkey(p['name']).split()
             if len(k) > 1 and p['g'] and len(k[-1]) > 3: self.last[p['team'], k[-1]].append(p)
@@ -92,6 +92,15 @@ class Reader:
             if len(c) == 1: p, x = next(iter(c.values())); out.append((p, True, True, x))
         return out
 
+    def namesakes(self, titles):
+        """Players who share a name with a coach in the news (LSU's coordinator and Louisiana Tech's quarterback are both Blake Baker).
+        From then on a headline counts for the player only if it also gives the player's school or position."""
+        for t in titles:
+            x = nkey(re.sub(r"'s\b", ' ', t.replace('’', "'")).replace('-', ' '))
+            for m in re.finditer(r'\b(?:dc|oc|coordinator|coach|hir(?:e|es|ed|ing)|hiring of) (\w+ \w+)|\b(\w+ \w+) (?:(?:hired )?as|is ideal as) (?:[a-z]+ ){0,3}(?:coordinator|coach|dc|oc)\b', x):
+                k = m.group(1) or m.group(2)
+                if k in self.byname: self.shared.add(k)
+
     def short(self, title):
         """RotoWire's "Miles Burris News: Entering transfer portal". The school is rarely named, so the full name has to belong to exactly
         one quarterback, back, receiver or tight end (all RotoWire covers) and to nobody else on any roster."""
@@ -113,6 +122,7 @@ class Reader:
         spans = [(text.find(k), text.find(k) + len(k)) for _, _, _, k in found]   # the Marshall in "Malachi Marshall" is not the school
         T = [(t, a, b) for t, a, b in self.teams_in(text) if not any(a >= x and b <= y for x, y in spans)]
         for p, team_ok, pos_ok, key in found:
+            if key in self.shared and not team_ok and not pos_ok: continue
             if re.search(re.escape(key) + r's? (brother|father|dad|teammate|mom|coach)\b(?! of)|(reacts|responds|reaction|reacting) to|urges \w* ?' + re.escape(key) + r'|after ' + re.escape(key) + r' news', text): continue
             st, firm = None, False
             # "Tracking Texas targets: Pitt guard B.J. Williams to enter portal": judge the part that is about him

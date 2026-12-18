@@ -34,9 +34,12 @@ Add either one in the repository's Settings, under Secrets and variables, then A
 | --- | --- |
 | Read headlines and posts | `pipeline/collect.py` |
 | Work out who, what and which school | `pipeline/reader.py` (tests in `tests/test_reader.py`) |
-| Status, score and chances for each player | `pipeline/build.py`, `pipeline/destination.py` |
+| Status, rating and chances for each player | `pipeline/build.py`, `pipeline/destination.py` |
+| A web page for every player and school | `pipeline/pages.py`, from the shell in `pipeline/page.html` |
 | Check before publishing | `tests/test_data.py` |
-| The page | `site/` |
+| What visitors use | `site/app.js`, `site/style.css` |
+
+Every player, school and filter has its own address (`/player/…/`, `/school/…/`, `/?pos=qb&to=texas`). The HTML files in `site/` are written by `pages.py` and are not kept in git. The GitHub run sets `SITE_URL` so links carry the right address. To rename the site, change `NAME` at the top of `pages.py`. Followed schools and saved players stay in the visitor's browser.
 
 Once a year, after rosters settle, refresh the models. This needs numpy, pandas, scipy and scikit-learn: `fetch_recruits.py`, `fetch_seasons.py`, `build_teams.py`, `fetch_coaching.py`, `train_rating.py`, `train_destination.py`, `fetch_old_rumors.py`, `fit_rumors.py`, `test_coverage.py`, `export_players.py`. Update `SEASON` and `WINDOW` in `build.py`, and the cut-off date in `collect.py`.
 
@@ -45,7 +48,7 @@ Once a year, after rosters settle, refresh the models. This needs numpy, pandas,
 Tested on last winter's transfers, which the models had not seen. The site's "How it works" page shows the full numbers.
 
 - Destination: the real school was first 10% of the time, in the top 5 21%, in the top 10 29%. Picking the closest schools to home gets 4%, 12% and 19%.
-- Score: rank correlation of 0.54 with how players turned out, against 0.23 for recruiting grade alone. Offensive linemen are weakest, at 0.24.
+- Rating: rank correlation of 0.54 with how players turned out, against 0.23 for recruiting grade alone. Offensive linemen are weakest, at 0.24.
 - Rumor weights come from only 33 players who had rumors, so they may shift.
 
 ## Sources
