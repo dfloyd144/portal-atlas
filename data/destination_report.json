@@ -1,0 +1,84 @@
+{
+ "model": {
+  "n": 3066,
+  "top1": 0.102,
+  "top5": 0.211,
+  "top10": 0.292,
+  "top25": 0.467,
+  "logloss": 4.487,
+  "median_rank": 29.0
+ },
+ "model_notable": {
+  "n": 1070,
+  "top1": 0.116,
+  "top5": 0.212,
+  "top10": 0.283,
+  "top25": 0.485,
+  "logloss": 4.395,
+  "median_rank": 27.0
+ },
+ "closest_to_home": {
+  "n": 3066,
+  "top1": 0.039,
+  "top5": 0.123,
+  "top10": 0.19,
+  "top25": 0.356,
+  "logloss": 4.818,
+  "median_rank": 47.0
+ },
+ "closest_to_home_notable": {
+  "n": 1070,
+  "top1": 0.03,
+  "top5": 0.093,
+  "top10": 0.154,
+  "top25": 0.316,
+  "logloss": 4.903,
+  "median_rank": 51.0
+ },
+ "random": {
+  "n": 3066,
+  "top1": 0.007,
+  "top5": 0.041,
+  "top10": 0.079,
+  "top25": 0.18,
+  "logloss": 4.97,
+  "median_rank": 70.0
+ },
+ "calibration": [
+  {
+   "said": 0.004,
+   "happened": 0.005,
+   "n": 348135
+  },
+  {
+   "said": 0.015,
+   "happened": 0.014,
+   "n": 61893
+  },
+  {
+   "said": 0.041,
+   "happened": 0.03,
+   "n": 7746
+  },
+  {
+   "said": 0.075,
+   "happened": 0.053,
+   "n": 1976
+  },
+  {
+   "said": 0.133,
+   "happened": 0.122,
+   "n": 614
+  },
+  {
+   "said": 0.262,
+   "happened": 0.356,
+   "n": 247
+  },
+  {
+   "said": 0.501,
+   "happened": 0.427,
+   "n": 131
+  }
+ ]
+}

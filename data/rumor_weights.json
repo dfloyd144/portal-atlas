@@ -1,0 +1,47 @@
+{
+ "facts": 0.9435,
+ "link": 1.3751,
+ "visit": 4.9529,
+ "report": {
+  "players": 173,
+  "with_rumors": 33,
+  "facts_only": {
+   "top1": 0.15,
+   "top5": 0.214,
+   "top10": 0.289
+  },
+  "with_rumor_weights": {
+   "top1": 0.191,
+   "top5": 0.301,
+   "top10": 0.358
+  },
+  "rumored_players_facts_only": {
+   "top1": 0.212,
+   "top5": 0.242,
+   "top10": 0.394
+  },
+  "rumored_players_with_weights": {
+   "top1": 0.424,
+   "top5": 0.697,
+   "top10": 0.758
+  },
+  "logloss": [
+   4.174,
+   3.952
+  ],
+  "mentions": {
+   "link": {
+    "n": 17,
+    "came_true": 0.353
+   },
+   "visit": {
+    "n": 30,
+    "came_true": 0.533
+   }
+  },
+  "commit_headlines": [
+   173,
+   169
+  ]
+ }
+}
