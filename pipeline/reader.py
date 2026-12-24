@@ -18,6 +18,9 @@ POSW = {'QB': 'qb quarterback quarterbacks signal caller', 'RB': 'rb running bac
 POSW = {g: re.compile(r'\b(' + '|'.join(sorted(set(v.split()) | ({'running back'} if g == 'RB' else set()), key=len, reverse=True)) + r')\b') for g, v in POSW.items()}
 
 STAY = re.compile(r"\b(re-?signs?|returning (to|for|as)|will return|set to return|to return|is returning|announces? (his )?return|opts? to (stay|return)|(is|are)? ?staying|stays? (put|with|home|at)|withdraws?|(will not|won't|not) (enter|transfer|entering|leaving)|denies|shuts? down|runs? it back|coming back|back for 2027|signs? (new deal|extension)|(takes?|pulls?|withdraws?) (his )?name out of (the )?(transfer )?portal|refutes?|removes? (his )?name)\b")
+# "to return vs. Iowa in CFP", "returns to practice": back on the field, which says nothing about next season
+PLAYS = re.compile(r"\b(return(s|ing)?|coming back|back)\b[^.;|:]{0,30}?\b(vs|versus|against|practice|practicing|lineup|the field|action|game|bowl|cfp|playoffs?|quarterfinals?|semifinals?|from (an? |his )?(\w+ )?(injury|surgery|suspension|concussion)|this week|(sun|mon|tues|wednes|thurs|fri|satur)day)\b")
+NEXT = re.compile(r"\b(2027|next (season|year)|(another|one more|final|senior|junior|sophomore|fourth|fifth|sixth) (season|year)|re-?sign\w*|new deal|portal)\b|'27\b")
 DRAFT = re.compile(r'\b(declares?|declared|declaring)\b.*\bdraft\b|\b(enter(s|ing)?|headed|heading|off) (to )?(the )?(2027 )?nfl( draft)?\b')
 ENTER = re.compile(r"\b(enter(s|ed|ing)?|hits?|hitting|in|into|joins?|jumps?|jumping|heads?|heading|headed|head|test(s|ing)?|to|opt(s|ing) for|explor(e|es|ing)|via)\b[^.;|]{0,45}\bportal\b|\b(will|to|plans? to|intends? to|set to|opts? to|elects? to|decides? to|going to) transfer\b|\btransferring (from|out|after|again)\b|\bportal (entry|entrant|bound|decision)\b|\bloses?\b.*\b(to|in)\b.*\bportal\b|\bportal (departures|exodus)\b|\bplanning\b.{0,20}\b(portal|transfer) (move|entry|exit)\b|\b(leav(es|ing)|depart(s|ing)|parts? ways)\b.*\b(portal|program)\b")
 FIRM = re.compile(r"\b(plans? to|planning to|intends? to|enters|entered|entering|to enter|will enter|will transfer|set to (enter|hit|transfer|leave)|planning\b.{0,20}\b(portal|transfer) (move|entry|exit)|(headed|heading) (for|to|into) (the )?(ncaa )?(transfer )?portal|hits|to (transfer|hit|leave)|(is )?leaving|lea(ves|ving)\b.*\bfor (the )?(ncaa )?(transfer )?portal|joins\b.*\bportal (departures|exodus)|loses?\b.*\bto (the )?(ncaa )?(transfer )?portal|in the (ncaa )?(transfer )?portal|announces?|announced|is transferring|officially)\b")
@@ -174,6 +177,7 @@ class Reader:
             soft = bool(SOFT.search(mine) or VAGUE.search(low) or (mine is not low and RUMOR.search(low))); others = [(t, a, b) for t, a, b in T if t != p['team']]
             schools = []
             if re.search(re.escape(key) + r' (jr |ii |iii |iv )?to (the )?nfl\b', text): st, firm = 'draft', not soft
+            elif PLAYS.search(low) and not NEXT.search(low) and not DRAFT.search(low): st = 'mention'
             elif STAY.search(low) and not re.search(r'\bportal\b.*\bafter\b.*\breturn', low):
                 own = next((q for q in re.split(r'(?<=\w)[:|] | [–—] ', low) if STAY.search(q)), low)   # the part that says who is staying
                 st = 'staying' if len(found) == 1 or key in nkey(re.sub(r"'s\b", ' ', own).replace('-', ' ')) else 'mention'

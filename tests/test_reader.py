@@ -55,6 +55,8 @@ C = [('NC State quarterback CJ Bailey plans to enter NCAA transfer portal', '1',
      ('TCU TE Ka’Morreun Pimpton planning transfer portal move', '37', 'portal', True, []),
      ('Leap Frog: TCU Tight End Ka’Morreun Pimpton Headed For Transfer Portal', '37', 'portal', True, []),
      ('Syracuse RB Tylik Hill will reportedly enter transfer portal', '36', 'portal', True, []),
+     ('Baylor RB DJ Lagway to return vs. Iowa in CFP', '8', 'mention', False, []), ('Baylor QB DJ Lagway returns to practice ahead of bowl', '8', 'mention', False, []), ('Baylor QB DJ Lagway to return from knee injury', '8', 'mention', False, []),
+     ("DJ Lagway to return to Baylor in '27 after ACL tear", '8', 'staying', True, []), ('DJ Lagway will return to Baylor after season ended because of concussion', '8', 'staying', True, []),
      ('Baylor QB DJ Lagway withdraws from transfer portal, will return to Baylor', '8', 'staying', True, []),
      # a school that "gets" news about a player has not got the player (all four ran in December 2026, about other players)
      ('Missouri Gets DJ Lagway Transfer Update', '8', 'mention', False, []),
