@@ -1,6 +1,7 @@
 """Headlines + player file + models -> site/data/portal.json, the one file the page reads. Standard library only; runs in seconds.
     python pipeline/build.py"""
 import datetime as dt, json, math, re
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import NormalDist
@@ -50,10 +51,13 @@ def verdict(i, e):
     draft = [a for a in e if a[1]['status'] == 'draft' and a[1]['firm'] and a[1]['sure']]
     com = [a for a in e if a[1]['status'] == 'committed' and a[1]['sure']]
     if com and port:
-        to = Counter(a[1]['schools'][0][0] for a in com if a[0]['at'] >= port[0][0]['at']).most_common(1)
-        if to:
-            l = [a for a in com if a[1]['schools'][0][0] == to[0][0]]
-            if count(l) >= 2 or (to[0][1] >= 1 and any(re.match(r'ESPN|On3|247Sports|CBS Sports|CollegeFootballData', a[0]['s']) or a[0]['k'] == 'x' for a in l)): return 'committed', l, to[0][0]
+        by = defaultdict(list)
+        for a in com: by[a[1]['schools'][0][0]].append(a)
+        named = lambda a: bool(re.match(r'ESPN|On3|247Sports|CBS Sports|CollegeFootballData', a[0]['s'])) or a[0]['k'] == 'x'
+        flip = lambda a: good(a) and bool(re.search(r'\bflip(s|ped|ping)?\b', a[0]['t'], re.I))   # "flips to Texas from Alabama"
+        ok = {t: l for t, l in by.items() if any(a[0]['at'] >= port[0][0]['at'] for a in l) and (count(l) >= 2 or any(named(a) or flip(a) for a in l))}
+        if ok:   # the school he was first tied to most recently: a player who switches is reported at the old school more often than at the new one
+            to = max(ok, key=lambda t: (ok[t][0][0]['at'], count(ok[t]))); return 'committed', ok[to], to
     last = lambda l: l[-1][0]['at'] if l and enough(l) else ''
     best = max((last(port), 'portal', port), (last(stay), 'staying', stay), (last(draft), 'draft', draft), key=lambda a: a[0])
     if best[0]:
@@ -81,20 +85,25 @@ if f.exists():
         if to and to != p['team']: ev[p['id']].append(({**x, 't': f"{p['name']} is listed as committed to {to}"}, {**r, 'status': 'committed', 'schools': [(to, 'commit')]}))
 
 
-norm = NormalDist(); rows = []
+rows = []
 for i, e in ev.items():
     st, l, to = verdict(i, e)
     if st: rows.append((P[i], st, l, to, sorted(e, key=lambda a: a[0]['at'])))
-active = [r for r in rows if r[1] in ('portal', 'rumor', 'committed')]
 srcs = {r[0]['id']: count([a for a in r[4] if a[0]['k'] != 'list']) for r in rows}   # being on a list is not coverage
-lb = [math.log1p(srcs[r[0]['id']]) for r in active]; mb = sum(lb) / len(lb); sb = (sum((x - mb) ** 2 for x in lb) / len(lb)) ** .5 or 1
-rr = report['rating']; BUZZ = 0.6   # measured on last winter's window: coverage added to the model at about this weight
-raws = [r[0]['raw'] for r in active if r[0].get('raw') is not None]; mr = sum(raws) / len(raws); sr = (sum((x - mr) ** 2 for x in raws) / len(raws)) ** .5
+rr = report['rating']
+# Rating: where a player's grade from the model puts him among this season's FBS players at the position who got on the field. Linemen are
+# compared with everyone on a roster, as few have games on file. News coverage stays out: it measures fame, and how old the story is.
+pool = defaultdict(list)
+for p in ps:
+    if p['t'] and p['g'] and (p['g'] == 'OL' or any(l[0] == SEASON and l[2] for l in p.get('stats') or [])): pool[p['g']].append(p['raw'])
+for l in pool.values(): l.sort()
+norm = NormalDist(); SURE = rr['by_position']['OL']['value'] / rr['all']['value']   # with no stats, a lineman's grade says less than half as much, so his rating stays that much nearer 50
 
 
 def score(p):
-    z = ((p['raw'] if p.get('raw') is not None else mr) - mr) / sr; b = (math.log1p(srcs.get(p['id'], 0)) - mb) / sb
-    return 100 * norm.cdf((z + BUZZ * b) / math.sqrt(1 + BUZZ ** 2 + 2 * BUZZ * 0.49))
+    l = pool[p['g']]; s = (bisect_left(l, p['raw']) + bisect_right(l, p['raw'])) / 2 / len(l)
+    if p['g'] == 'OL': s = norm.cdf(SURE * norm.inv_cdf(min(max(s, 0.001), 0.999)))
+    return 100 * s
 
 
 ids = [t for t in ctx]; W = model['w']; RK = {'link': rum['link'], 'visit': rum['visit']}
@@ -160,7 +169,22 @@ inn, outg = defaultdict(list), defaultdict(list)
 for o in out:
     if o['st'] in ('portal', 'committed') and o['t']: outg[o['t']].append(o['id'])
     if o['st'] == 'committed' and o.get('to') in teams: inn[o['to']].append(o['id'])
-T = {t: {'n': v['name'], 'slug': addr(v['name']), 'full': v['full'], 'ab': v['abbr'], 'c': v['color'], 'conf': v['conf'].get(str(SEASON), ''), 'out': len(outg[t]), 'in': len(inn[t]), 'exp': round(sum(q for q, _ in pull[t]), 1), 'tg': [[i, round(q, 4)] for q, i in sorted(pull[t], reverse=True)[:12]],
+# this season's roster and production at each school, and how much of it is leaving. Real totals only: ESPN keeps no blocking stats,
+# so linemen appear in the head counts but not in the production.
+MADE = {'pass': {'QB': 'Yds'}, 'rush': {'QB': 'Rush yds', 'RB': 'Yds'}, 'rec': {'RB': 'Rec yds', 'WR': 'Yds', 'TE': 'Yds'}, 'tkl': dict.fromkeys(('DL', 'LB', 'DB'), 'Tkl'), 'sack': dict.fromkeys(('DL', 'LB', 'DB'), 'Sacks')}
+now = {o['id']: o['st'] for o in out}; squad = defaultdict(lambda: defaultdict(lambda: [0, 0])); made = defaultdict(lambda: {k: [0, 0, 0, []] for k in MADE})
+for p in ps:
+    if not p['t']: continue
+    if p['g']: squad[p['t']][p['g']][0] += 1; squad[p['t']][p['g']][1] += p['yr'] == 4
+    line = next((dict(l) for y, tm, _, l in p.get('stats') or [] if y == SEASON and tm == p['team']), {}); st = now.get(p['id'])
+    for k, by in MADE.items():
+        v = line.get(by.get(p['g']), 0)
+        if not v: continue
+        m = made[p['t']][k]; m[0] += v
+        if st in ('portal', 'committed'): m[1] += v; m[3].append((v, p['id']))
+        elif st == 'draft' or p['yr'] == 4: m[2] += v
+made = {t: {k: [round(a, 1), round(b, 1), round(c, 1), [i for v, i in sorted(l, reverse=True) if v > 0][:3], sum(v > 0 for v, _ in l)] for k, (a, b, c, l) in d.items() if a > 0} for t, d in made.items()}
+T = {t: {'n': v['name'], 'slug': addr(v['name']), 'full': v['full'], 'ab': v['abbr'], 'c': v['color'], 'conf': v['conf'].get(str(SEASON), ''), 'out': len(outg[t]), 'in': len(inn[t]), 'exp': round(sum(q for q, _ in pull[t]), 1), 'tg': [[i, round(q, 4)] for q, i in sorted(pull[t], reverse=True)[:12]], 'pos': squad[t], 'made': made.get(t, {}),
          **({'hc': ctx[t]['coach']} if t in ctx and ctx[t]['coach'] else {})} for t, v in teams.items() if t in ctx}
 keep = {o['id'] for o in out}; feed = []; seen = set()
 for x in sorted(items, key=lambda x: x['at'], reverse=True):
@@ -172,7 +196,7 @@ for x in sorted(items, key=lambda x: x['at'], reverse=True):
     if len(feed) >= 400: break
 log = J('collect_log.json')
 doc = {'at': NOW.strftime('%Y-%m-%dT%H:%M:%SZ'), 'window': WINDOW, 'season': SEASON, 'players': out, 'teams': T, 'feed': feed, 'labels': D.LABEL, 'read': {'items': len(items), 'feeds': log['feeds'], 'failed': len(log['failed']), 'x': log['x'], 'cfbd': log.get('cfbd', 0), 'collected': log['at']},
-       'report': {'destination': report['destination'], 'rumors': rum['report'], 'rating': {'all': rr['all'], 'by_position': rr['by_position']}, 'weights': {'buzz': BUZZ, 'link': rum['link'], 'visit': rum['visit']}}}
+       'report': {'destination': report['destination'], 'rumors': rum['report'], 'rating': {'all': rr['all'], 'by_position': rr['by_position']}, 'weights': {'link': rum['link'], 'visit': rum['visit']}}}
 def clean(v):
     """NaN is legal in Python's JSON but not in a browser's."""
     if isinstance(v, float) and not math.isfinite(v): return None

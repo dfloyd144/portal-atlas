@@ -3,7 +3,7 @@ import json, re, time, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 
 CORE = 'https://sports.core.api.espn.com/v2/sports/football/leagues/college-football'
-UA = {'User-Agent': 'Mozilla/5.0 (compatible; portal-atlas/1.0)'}
+UA = {'User-Agent': 'Mozilla/5.0 (compatible; free-agent-u/1.0)'}
 
 
 def get(url, tries=5, timeout=25):

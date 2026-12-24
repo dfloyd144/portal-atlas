@@ -55,13 +55,32 @@ C = [('NC State quarterback CJ Bailey plans to enter NCAA transfer portal', '1',
      ('TCU TE Ka’Morreun Pimpton planning transfer portal move', '37', 'portal', True, []),
      ('Leap Frog: TCU Tight End Ka’Morreun Pimpton Headed For Transfer Portal', '37', 'portal', True, []),
      ('Syracuse RB Tylik Hill will reportedly enter transfer portal', '36', 'portal', True, []),
-     ('Baylor QB DJ Lagway withdraws from transfer portal, will return to Baylor', '8', 'staying', True, [])]
+     ('Baylor QB DJ Lagway withdraws from transfer portal, will return to Baylor', '8', 'staying', True, []),
+     # a school that "gets" news about a player has not got the player (all four ran in December 2026, about other players)
+     ('Missouri Gets DJ Lagway Transfer Update', '8', 'mention', False, []),
+     ('Indiana Gets Surprise DJ Lagway Transfer Update', '8', 'mention', False, []),
+     ('Auburn gets second shot at 5-star QB DJ Lagway in transfer portal', '8', 'portal', False, []),
+     ('Texas Gets Exciting News Involving Baylor Transfer QB DJ Lagway', '8', 'mention', False, []),
+     ('LSU adds DJ Lagway to transfer portal wish list', '8', 'portal', False, []),
+     ('LSU lands transfer WR, misses on DJ Lagway', '8', 'mention', False, []),
+     ('DJ Lagway, once committed to LSU, enters transfer portal', '8', 'portal', True, []),
+     ('Transfer QB DJ Lagway not committed to LSU', '8', 'mention', False, []),
+     ('DJ Lagway Not Headed to Notre Dame After Transfer Decision', '8', 'mention', False, []),
+     ('DJ Lagway Transfers to Notre Dame, and 4 Other Destinations After Star QB Enters Portal', '8', 'portal', None, None),
+     # the school beside the verb, not the one he turned down or left
+     ('Ex-Baylor star DJ Lagway commits to Oregon over Texas Tech', '8', 'committed', True, ['Oregon']),
+     ('No. 1 transfer portal QB DJ Lagway flips to Texas from Alabama, per report', '8', 'committed', True, ['Texas']),
+     ('Former Baylor QB DJ Lagway commits to Louisiana State University', '8', 'committed', True, ['LSU']),
+     ('Highly-sought transfer QB DJ Lagway announces commitment to Texas', '8', 'committed', True, ['Texas']),
+     ('Texas football lands commitment of Baylor transfer DJ Lagway', '8', 'committed', True, ['Texas']),
+     ('Purdue adds former Baylor QB DJ Lagway to commit list', '8', 'committed', True, ['Purdue']),
+     ('Ole Miss Adds Tough, Proven Quarterback in Baylor Transfer DJ Lagway', '8', 'committed', True, ['Ole Miss'])]
 R.namesakes(['LSU DC Greg Wilfred officially departing for Ohio State', 'Kentucky QB enters portal'])   # a coach with a player's name
 C += [("Buckeyes Target LSU Transfers After Adding Greg Wilfred", None, None, None, None), ("West Virginia WR Greg Wilfred plans to enter transfer portal", "23", "portal", True, [])]
 bad = 0
 for title, pid, st, firm, sch in C:
     r = R.read(title); got = r[0] if r else None
-    ok = (got is None) if pid is None else bool(got and got['p']['id'] == pid and got['status'] == st and got['firm'] == firm and (sch is None or {s for s, _ in got['schools']} == set(sch)))
+    ok = (got is None) if pid is None else bool(got and got['p']['id'] == pid and got['status'] == st and (firm is None or got['firm'] == firm) and (sch is None or {s for s, _ in got['schools']} == set(sch)))
     if not ok: bad += 1; print('FAIL', title, '->', got and (got['p']['id'], got['status'], got['firm'], got['schools']))
 S = [("Ka'Morreun Pimpton News: Entering transfer portal", '37', 'portal', True), ("Ka'Morreun Pimpton Injury: Set to enter transfer portal", '37', 'portal', True), ("Ka'Morreun Pimpton News: Expected to explore portal", '37', 'portal', False), ("Ka'Morreun Pimpton: Won't enter portal", '37', 'staying', True),
      ("Ka'Morreun Pimpton: Re-signing with TCU", '37', 'staying', True), ("Ka'Morreun Pimpton News: Commits to Oklahoma", '37', 'committed', True), ("Ka'Morreun Pimpton News: Scores twice in loss", None, None, None), ('Josh Jacobs: Returns to practice Friday', None, None, None), ('Somebody Unknown News: Entering transfer portal', None, None, None)]

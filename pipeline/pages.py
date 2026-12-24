@@ -4,7 +4,7 @@ opened directly and found by search engines. app.js then takes over and draws th
 import hashlib, html, json, os, shutil, sys, urllib.parse
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; SITE = ROOT / 'site'
-NAME = 'Portal Atlas'   # the one place the site's name is set
+NAME = 'Free Agent U'   # the one place the site's name is set
 URL = (os.environ.get('SITE_URL') or 'http://localhost:8791').rstrip('/'); URL = URL if '//localhost' in URL else URL.replace('http://', 'https://'); BASE = urllib.parse.urlparse(URL).path.rstrip('/') + '/'
 STATUS = {'portal': 'leaving', 'committed': 'committed', 'rumor': 'the subject of transfer talk', 'staying': 'staying', 'draft': 'entering the NFL draft'}
 D = json.loads((SITE / 'data/portal.json').read_text(encoding='utf-8')); P = {p['id']: p for p in D['players']}; T = D['teams']

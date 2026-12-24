@@ -14,6 +14,14 @@ for p in P:
     if p['st'] in ('portal', 'rumor'):
         s = sum(p['odds'].values()); check(0.9 < s < 1.01, f'{n}: chances add to {s:.2f}'); check(p['t'] not in p['odds'], f'{n}: current school in the list'); check([x['p'] for x in p['dest']] == sorted((x['p'] for x in p['dest']), reverse=True), f'{n}: list out of order')
     if p['st'] == 'committed': check(p.get('to') and p['to'] != p['t'], f'{n}: committed nowhere')
+ids = {p['id']: p for p in P}
+for t, v in T.items():
+    check(v['pos'] and all(0 <= old <= n for n, old in v['pos'].values()), f"{v['n']}: roster counts are off"); check(v['out'] == sum(p['t'] == t and p['st'] in ('portal', 'committed') for p in P), f"{v['n']}: leaving count is off")
+    for k, (n, gone, old, who, _) in v['made'].items(): check(n > 0 and gone + old <= n * 1.05 + 25, f"{v['n']}: more {k} leaving than there was"); check(all(ids[i]['t'] == t and ids[i]['st'] in ('portal', 'committed') for i in who), f"{v['n']}: {k} credited to a player who is not leaving")
+# ratings follow the model's grade alone: at one position a better grade never rates lower, however much coverage either player gets
+raw = {p['id']: p['raw'] for p in json.loads((ROOT / 'data/players.json').read_text(encoding='utf-8'))}
+for g in {p['g'] for p in P}:
+    L = sorted((p for p in P if p['g'] == g), key=lambda p: raw[p['id']]); check(all(a['score'] <= b['score'] for a, b in zip(L, L[1:])), f'{g}: ratings are out of order')
 r = [p['rank'] for p in P if 'rank' in p]; check(sorted(r) == list(range(1, len(r) + 1)), 'ranks have gaps')
 # every player and school has its own address, and the page behind it exists and is filled in
 for kind, L in (('player', P), ('school', list(T.values()))):

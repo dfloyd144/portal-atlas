@@ -5,7 +5,7 @@ from collections import defaultdict
 from history import nkey
 
 NICK = {'Alabama': ['bama', 'crimson tide'], 'Ohio State': ['buckeyes', 'osu buckeyes'], 'Tennessee': ['vols', 'volunteers'], 'Florida State': ['fsu', 'noles', 'seminoles'], 'Nebraska': ['huskers', 'cornhuskers'], 'Oklahoma': ['sooners'],
-        'Texas': ['longhorns'], 'Texas A&M': ['aggies', 'texas am'], 'Ole Miss': ['rebels', 'mississippi rebels'], 'Mississippi State': ['miss state'], 'USC': ['usc trojans', 'southern california', 'southern cal'], 'UCF': ['central florida'], 'Pittsburgh': ['pitt'],
+        'LSU': ['louisiana state', 'louisiana state university'], 'Texas': ['longhorns'], 'Texas A&M': ['aggies', 'texas am'], 'Ole Miss': ['rebels', 'mississippi rebels'], 'Mississippi State': ['miss state'], 'USC': ['usc trojans', 'southern california', 'southern cal'], 'UCF': ['central florida'], 'Pittsburgh': ['pitt'],
         'Miami': ['hurricanes', 'canes', 'miami hurricanes', 'miami fl'], 'Miami (OH)': ['miami ohio', 'miami oh', 'redhawks'], 'NC State': ['wolfpack', 'n c state', 'north carolina state'], 'North Carolina': ['unc', 'tar heels'], 'Penn State': ['nittany lions', 'psu'],
         'West Virginia': ['wvu', 'mountaineers'], 'Washington State': ['wsu', 'wazzu'], 'Massachusetts': ['umass', 'minutemen'], 'Connecticut': ['uconn'], 'Florida International': ['fiu'], 'Florida Atlantic': ['fau'], 'South Florida': ['usf'], 'Middle Tennessee': ['mtsu'],
         'UL Monroe': ['ulm', 'louisiana monroe'], 'App State': ['appalachian state'], "Hawai'i": ['hawaii', 'rainbow warriors'], 'San José State': ['san jose state', 'sjsu'], 'Virginia Tech': ['hokies'], 'South Carolina': ['gamecocks'], 'Minnesota': ['gophers'],
@@ -23,9 +23,19 @@ ENTER = re.compile(r"\b(enter(s|ed|ing)?|hits?|hitting|in|into|joins?|jumps?|jum
 FIRM = re.compile(r"\b(plans? to|planning to|intends? to|enters|entered|entering|to enter|will enter|will transfer|set to (enter|hit|transfer|leave)|planning\b.{0,20}\b(portal|transfer) (move|entry|exit)|(headed|heading) (for|to|into) (the )?(ncaa )?(transfer )?portal|hits|to (transfer|hit|leave)|(is )?leaving|lea(ves|ving)\b.*\bfor (the )?(ncaa )?(transfer )?portal|joins\b.*\bportal (departures|exodus)|loses?\b.*\bto (the )?(ncaa )?(transfer )?portal|in the (ncaa )?(transfer )?portal|announces?|announced|is transferring|officially)\b")
 SOFT = re.compile(r"\b(could|might|may|if|considering|contemplating|mulling|rumou?r(s|ed)?|speculation|candidates?|potential(ly)?|should|would|likely|watch|eyeing|uncertain|undecided|weighing|future|what if|who could|expected to)\b")
 COMMIT = re.compile(r"\b(commits?|committed|commitment|signs?|signed|signing|pledges?|transfers?|transferring|headed|heading|picks?|picked|chooses?|chose|lands?|landed|lands at|joins?|joining|flips?|adds?|gets?|secures?|bolsters?)\b")
-COMMIT_TO = re.compile(r"\b(commits?|committed|signs?|signed|signing|pledges?|transfers?|transferring|headed|heading|flips?) (to|with|for) (the )?")
+COMMIT_TO = re.compile(r"\b(announces? (his )?commitment|commits?|committed|signs?|signed|signing|pledges?|transfers?|transferring|headed|heading|flips?) (to|with|for) (the )?")
 PICKS = re.compile(r"\b(picks?|chooses?|chose|joins?|lands (at|with)) (the )?")
 ADDS = re.compile(r"\b(lands|landed|adds|added|signs|signed|gets|secures|picks up|wins)\b")
+# "gets second shot at", "lands visit from", "signs of interest in": the school got something, but not the player
+NOT_HIM = re.compile(r"\b(shot|chance|look|news|boost|updates?|visits?|interest|word|answer|help|meeting|call|offer|wish|(?<!commitment )(?<!pledge )of|on|as|after|before|out|misses|coach|coordinator|while|for|against|race|battle)\b")
+# "gets Bryce Underwood transfer update", "adds him to its wish list": what follows the name says the same
+NOT_YET = re.compile(r"^( (transfer|portal|ncaa))* (updates?|news|rumou?rs?|buzz|sweepstakes|race|odds|visit|interest|prediction|decision|to (the |its |their )?(?!commit)(\w+ ){0,3}(list|board|targets))\b")
+# "once committed to", "not headed to", "close to signing with"
+UNDONE = re.compile(r"\b(not|never|no longer|isn t|once|originally|initially|previously|formerly|was|had|been|almost|nearly|nears?|nearing|close to|closer to|closing in on|before|spurned|instead of)( \w+){0,2} $")
+# "transfers to Notre Dame, and 4 other destinations", "to Colorado odds", "signed with LSU rival Michigan"
+AIMLESS = re.compile(r"\b(destinations|landing spots|fits)\b")
+TAIL = re.compile(r"^ (rivals?|odds|visit|for (a |an )?(official )?visit)\b")
+ENTERS = re.compile(r"\b(enters|to enter|will enter|is entering)\b.{0,30}\bportal\b")
 MOVING = re.compile(r"\b(transfers?|transferring|portal|former|ex)\b")
 MAYBE = re.compile(r"\b(chance|must|why|should|claims?|can|how|need(s)?|want(s)?|hopes?|trying|to land|would|if|would be|three.star|four.star|five.star|[2345].star|class of|signing day|ath|recruit)\b")
 LEAD = re.compile(r"\b(favou?rites?|leads?|leader|leading|front-?runners?|crystal ball|prediction|predicted|expected to land|trending|top choice|team to beat)\b")
@@ -136,13 +146,15 @@ class Reader:
                 firm = st == 'staying' and not soft and not WISH.search(low) and not own.rstrip().endswith('?')
             elif DRAFT.search(low): st, firm = 'draft', not soft
             else:
-                at = text.find(key); com = None
+                at = text.find(key); com = None; ends = [b for _, _, b in T]
                 for t, a, b in others:
                     pre = text[max(0, a - 34):a]
-                    if (m := list(COMMIT_TO.finditer(pre))) and len(pre) - m[-1].end() <= 12: com = t
+                    gap = lambda m: a - len(pre) + m[-1].end()   # nothing may stand between the verb and the school: "commits to Oregon over Texas Tech" is Oregon
+                    if (m := list(COMMIT_TO.finditer(pre))) and len(pre) - m[-1].end() <= 12:
+                        if not any(gap(m) < e < a for e in ends) and not re.search(r'\b(over|from|and)\b', pre[m[-1].end():]) and not UNDONE.search(text[:a - len(pre) + m[-1].start()]) and not TAIL.search(text[b:]) and not ENTERS.search(low): com = t
                     elif (m := list(PICKS.finditer(pre))) and len(pre) - m[-1].end() <= 3 and at < a: com = t
-                    elif a < at and (m := ADDS.search(text[b:at])) and m.start() <= 22 and not re.search(r'\bportal\b.*\b(enter|plan)', low): com = t
-                if com and not soft and MOVING.search(text) and not MAYBE.search(text) and not LEAD.search(low) and 'visit' not in low: st, firm = 'committed', True; schools.append((com, 'commit'))
+                    elif a < at and (m := ADDS.search(text[b:at])) and m.start() <= 22 and not NOT_HIM.search(text[b + m.end():at]) and not NOT_YET.search(text[at + len(key):]) and not re.search(r'\bportal\b.*\b(enter|plan)', low): com = t
+                if com and not soft and MOVING.search(text) and not MAYBE.search(text) and not LEAD.search(low) and not AIMLESS.search(low) and 'visit' not in low and not low.rstrip().endswith('?'): st, firm = 'committed', True; schools.append((com, 'commit'))
                 elif ENTER.search(low) or re.search(r'\bportal\b|\btransfer', low):
                     ent = bool(ENTER.search(low)); st = 'portal' if ent or len(found) == 1 else 'mention'; firm = bool(ent and FIRM.search(mine) and not soft)
                     if re.search(r'\b(why|must|should|how)\b', low) and not firm: st = 'mention'
