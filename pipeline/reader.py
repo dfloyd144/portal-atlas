@@ -39,12 +39,16 @@ ENTERS = re.compile(r"\b(enters|to enter|will enter|is entering)\b.{0,30}\bporta
 MOVING = re.compile(r"\b(transfers?|transferring|portal|former|ex)\b")
 MAYBE = re.compile(r"\b(chance|must|why|should|claims?|can|how|need(s)?|want(s)?|hopes?|trying|to land|would|if|would be|three.star|four.star|five.star|[2345].star|class of|signing day|ath|recruit)\b")
 LEAD = re.compile(r"\b(favou?rites?|leads?|leader|leading|front-?runners?|crystal ball|prediction|predicted|expected to land|trending|top choice|team to beat)\b")
+# stricter than LEAD, for moving the odds: "Lead NFL analyst suggests" and "Lopez leads the way" name no favorite
+FAVORED = re.compile(r"\b(favou?rites?|front-?runners?|crystal ball|predicted|predicts|prediction|expected to land|trending (toward|towards|to land)|top choice|team to beat|leads? (the )?(race|pack|chase|sweepstakes|for))\b")
+# talk about a move nobody has made
+SUPPOSE = re.compile(r"\b(suggests?|hypothetical(ly)?|i could see|could see|if [^,;:]{0,60}\b(enters?|transfers?|leaves?|portal))\b")
 VISIT = re.compile(r"\b(visit(s|ed|ing)?|on campus|in town|host(s|ed|ing)?|official)\b")
 LINK = re.compile(r"\b(interest(ed)?|targets?|targeting|contact(ed)?|landing spots?|destinations?|fits?|pursu(e|es|ing|it)|linked|eyeing|suitors?|in the mix|finalists?|top (3|5|three|five)|offers?|reunion|connection|perfect)\b")
 # What a headline says about a school decides how much it counts (fit_rumors.py measures each kind). From strongest to weakest:
 #   visit: a trip is set, under way or done     lead: someone predicts the school or calls it the favorite
 #   link: reported contact or interest          idea: a writer's suggestion ("top landing spots", "why X should pursue him"), which is not reporting
-CONTACT = re.compile(r"\b(linked|interest(ed)?|contact(ed|s)?|in touch|heard from|hearing from|offer(s|ed)?|finalists?|final (two|three|four|five|\d)|in the mix|pursuing|pursuit|pursues|rumou?red|suitors?|making a push|makes? (a )?push|narrow(s|ed)|(?<!worth )considering|down to)\b")
+CONTACT = re.compile(r"\b(linked|interest(ed)?|contact(ed|s)?|in touch|heard from|hearing from|offer(s|ed)?|(?<!heisman )(?<!award )finalists?|final (two|three|four|five|\d)|in the mix|pursuing|pursuit|pursues|rumou?red|suitors?|making a push|makes? (a )?push|narrow(s|ed)|(?<!worth )considering|down to)\b")
 IDEA = re.compile(r"\b(landing spots?|destinations?|fits?|should|shouldn't|could|would|may|might|must|why|what if|how|perfect|ideal|best|potential(ly)?|possible|candidates?|names? to know|opens? the door|makes sense|take a chance|boom or bust|connection|reunion|warns?|pass|wish ?list|legitimate|recruiting history)\b|\?")
 # a rumored destination is a report even though "destination" usually marks a list
 TOLD = re.compile(r"\b(linked (to|with)|rumou?red destination|has (contacted|offered)|(shows?|showing|expresse[sd]) interest|expected to be in the mix)\b")
@@ -145,8 +149,10 @@ class Reader:
         if OFF.search(text) and not low.rstrip().endswith('?'): return 'off'
         if NOT_GOING.search(text) or re.search(r"\bnot (named )?" + re.escape(key), text) or re.search(r"\bshouldn t be\b", text): return None
         if re.search(r"\bamid (the )?$", pre) and re.match(r" (rumou?rs|interest|buzz|links?|talk)\b", post): return 'link'
-        visit, lead = VISIT.search(low), LEAD.search(STATS.sub(' ', low))
+        visit, lead = VISIT.search(low), FAVORED.search(low)
         if visit and not low.rstrip().endswith('?'): return 'link' if HOPED.search(low) else 'visit'
+        if re.search(r"\breplac(e|es|ing) (\w+ )?" + re.escape(key), text): return None
+        if SUPPOSE.search(low): return 'idea'
         if TOLD.search(low): return 'link'
         if AIMLESS.search(low): return 'idea'
         if lead and not low.rstrip().endswith('?'): return 'lead'

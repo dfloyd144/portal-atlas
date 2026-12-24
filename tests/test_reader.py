@@ -81,6 +81,7 @@ bad = 0
 K = [('Baylor transfer QB DJ Lagway set to visit Texas', 'Texas', 'visit'), ('Baylor QB transfer DJ Lagway checks out Texas, could take several more visits', 'Texas', 'visit'), ('Transfer QB DJ Lagway no longer visiting Texas', 'Texas', 'off'),
      ('Oregon a favorite for Baylor transfer QB DJ Lagway', 'Oregon', 'lead'), ('LSU linked to Baylor transfer QB DJ Lagway', 'LSU', 'link'), ('Oregon has contacted Baylor transfer QB DJ Lagway', 'Oregon', 'link'),
      ('DJ Lagway Enters Transfer Portal! Top 5 Landing Spots: Arkansas, Texas & More', 'Texas', 'idea'), ('Why UCLA should pursue DJ Lagway in transfer portal', 'UCLA', 'idea'), ('Could Oregon target Baylor transfer DJ Lagway?', 'Oregon', 'idea'),
+     ('Newsstand: Lead NFL Network Draft Analyst suggests DJ Lagway transfer to Notre Dame', 'Notre Dame', 'idea'), ('Oregon expected to replace DJ Lagway with Texas transfer', 'Texas', None),
      ("Auburn: DJ Lagway TRANSFER Portal Fits, Why the Tigers Should PASS", 'Auburn', None), ('Ex-Florida QB DJ Lagway predicted to transfer within SEC', 'Florida', None), ("Texas Hosting Star Transfer Portal Target and It's Not DJ Lagway", 'Texas', None)]
 for title, school, kind in K:   # what a story says about a school decides how much it counts
     got = {s: k for r in R.read(title) if r['p']['id'] == '8' for s, k in r['schools']}.get(school)

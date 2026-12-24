@@ -13,6 +13,7 @@ for p in P:
     check(p['news'] and all(x['u'].startswith('https://') for x in p['news']), f'{n}: no linked story')
     if p['st'] in ('portal', 'rumor'):
         s = sum(p['odds'].values()); check(0.9 < s < 1.01, f'{n}: chances add to {s:.2f}'); check(p['t'] not in p['odds'], f'{n}: current school in the list'); check([x['p'] for x in p['dest']] == sorted((x['p'] for x in p['dest']), reverse=True), f'{n}: list out of order')
+    if p['st'] == 'rumor' and not p.get('held'): check(not any(set(d.get('news', {})) - {'visit'} for d in p.get('dest') or []), f'{n}: chances moved by talk before anyone reported a departure')
     if p.get('trend'):   # the last point of the trend is the chance shown now
         q = p['trend']; check(all(abs(v - p['odds'].get(t, 0)) < 0.002 for t, v in zip(q['t'], q['d'][-1][1])), f'{n}: trend does not end at the current chances'); check([a for a, _ in q['d']] == sorted(a for a, _ in q['d']), f'{n}: trend dates out of order')
     if p['st'] == 'committed': check(p.get('to') and p['to'] != p['t'], f'{n}: committed nowhere')

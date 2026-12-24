@@ -146,14 +146,15 @@ def worth_of(named):
     return sum(RK[k] * math.log1p(voices(v)) for k, v in by.items())
 
 
-def odds(p, e):
-    """Chance of each FBS school, given that he lands at one: the facts model, then every school named in the news."""
+def odds(p, e, leaving=True):
+    """Chance of each FBS school, given that he lands at one: the facts model, then every school named in the news.
+    Until someone reports that he is leaving, talk of where he might go is guesswork, so only a visit counts."""
     alts = [t for t in ids if t != p['t']]; rec = {'schools': p.get('sch') or []}
     X = [D.row(p, p['t'], p['fit'] if p['fit'] is not None else -5, rec, teams, t, ctx[t], SEASON, p.get('ll'), [tuple(c) for c in p['career']]) for t in alts]
     base = D.softmax([sum(w * x for w, x in zip(W, r)) for r in X]); lb = [rum['facts'] * math.log(max(b, 1e-6)) for b in base]; heard = []
     for x, r in e:
         for s, k in r['schools']:
-            if s in tid and s != p['team'] and (k in COUNTS or k == 'off'): heard.append((x['at'], tid[s], k, x['s'], x['t']))
+            if s in tid and s != p['team'] and (k in ('visit', 'off') or leaving and k in COUNTS): heard.append((x['at'], tid[s], k, x['s'], x['t']))
     def after(when):
         """The chances once every story up to a moment is in."""
         named = defaultdict(lambda: defaultdict(set))
@@ -201,7 +202,7 @@ for p, st, l, to, e in rows:
     if to: o['to'] = tid.get(to, to)
     if st == 'rumor' and any(r['firm'] for x, r in l if r['status'] == 'portal'): o['held'] = 1   # reported as fact, but not yet by a newsroom with its own portal reporters
     if st in ('portal', 'rumor'):
-        o['dest'], pr, trend = odds(p, e)
+        o['dest'], pr, trend = odds(p, e, st == 'portal' or 'held' in o)
         if trend: trend['d'][0][0] = min(o['first'], trend['d'][1][0][:10] + 'T00:00Z'); o['trend'] = trend
         o['odds'] = {t: round(q, 4) for t, q in pr.items() if q >= 0.001}   # every school with at least a 1-in-1,000 chance
         for t, q in pr.items(): pull[t].append((q, p['id']))
