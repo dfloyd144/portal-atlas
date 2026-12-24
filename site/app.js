@@ -60,7 +60,7 @@ function paint(n, t) {
 }
 const initials = s => s.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 4).toUpperCase();
 const bug = (t, name = '') => paint(el('span', { class: 'bug', 'aria-hidden': 'true' }, team(t) ? team(t).ab : initials(name || '–')), t);
-const schoolTag = p => [bug(p.t, p.team), el('span', {}, teamName(p))];
+const named = (t, name) => paint(el('span', { class: 'bug' }, team(t)?.n || name), t);   // the same block with the whole name in it
 const stars = p => (p.stars ? el('span', { title: `${p.stars}-star recruit out of high school (ESPN)` }, `${p.stars}★ recruit`) : null);
 const status = p => (TAG[p.st] ? el('span', { class: 'tag' }, TAG[p.st]) : null);
 
@@ -187,7 +187,7 @@ function drawFilters() {
   $('#pos').scrollLeft = strip; const s = $('#q'); if (document.activeElement !== s) s.value = F.q;
   if (focus && focus !== 'q') document.querySelector(`.filters [data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
-const chance = (t, p, cls = '') => el('span', { class: 'ch ' + cls }, bug(t), el('span', { class: 'sn' }, team(t)?.n || t), el('b', {}, p));
+const chance = (t, p, cls = '') => el('span', { class: 'ch ' + cls, title: team(t)?.n || t }, cls.includes('full') ? named(t, t) : [bug(t), sr(team(t)?.n || t)], p ? el('b', {}, p) : null);
 function chances(p) {
   if (p.to) return [el('span', { class: 'lead' }, 'Committed to'), chance(p.to, '', 'full')];
   if (!p.dest) return el('span', { class: 'lead' }, p.st === 'staying' ? `Staying at ${teamName(p)}` : 'Entering the NFL draft');
@@ -201,7 +201,7 @@ function row(p) {
   return el('li', { class: 'row' },
     el('span', { class: 'rk' }, p.rank ? [el('b', {}, sr('Ranked '), p.rank), el('small', {}, `${POS[p.g][0]} #${p.prank}`)] : p.prank ? el('small', {}, `${POS[p.g][0]} #${p.prank}`) : null),
     el('div', { class: 'who' }, el('a', { class: 'nm', href: playerUrl(p) }, p.n), facts(p.pos, YEAR[p.yr], stars(p), status(p))),
-    el('a', { class: 'from', href: p.t && team(p.t) ? schoolUrl(p.t) : null }, el('span', { class: 'lab' }, leaving(p) ? 'From' : 'Now at'), schoolTag(p)),
+    el('a', { class: 'from', href: p.t && team(p.t) ? schoolUrl(p.t) : null }, el('span', { class: 'lab' }, leaving(p) ? 'From' : 'Now at'), named(p.t, teamName(p))),
     el('span', { class: 'rate' }, el('b', {}, rating(p)), el('small', {}, 'rating')),
     el('div', { class: p.to ? 'land set' : 'land' }, chances(p)),
     saveBtn(p));
@@ -210,7 +210,7 @@ function drawList() {
   const L = D.players.filter(p => passes(p)).sort(SORT[F.sort]), words = F.pos.length === 1 ? POS[F.pos[0]][1] : 'players', used = home(F) !== BASE;
   const end = { leaving: 'leaving', committed: 'committed', rumored: 'in transfer talk', staying: 'staying', draft: 'headed to the NFL draft' }[F.show];
   $('#count').replaceChildren(el('h1', {}, `${L.length.toLocaleString()} ${L.length === 1 ? words.replace(/s$/, '') : words} ${end}${F.from ? ` ${F.show === 'staying' ? 'at' : 'from'} ${team(F.from).n}` : ''}`), used ? el('a', { href: BASE, 'data-keep': '' }, 'Clear filters') : '');
-  $('#key').replaceChildren(...[el('b', {}, 'Rating:'), ' out of 100, against every FBS player at the position. ', el('b', {}, '%:'), ` chance of landing at ${F.to ? team(F.to).n : 'that school'}. `, el('span', { class: 'hotkey' }, 'Yellow:'), ' linked in the news. ', mine.length && !F.to ? [el('b', {}, 'Boxed:'), ' a school you follow. '] : '', el('a', { href: BASE + 'how-it-works/' }, 'More')].flat());
+  $('#key').replaceChildren(...[el('b', {}, 'Rating:'), ' out of 100, against FBS players at the position, then weighted by how much the position matters. ', el('b', {}, '%:'), ` chance of landing at ${F.to ? team(F.to).n : 'that school'}. `, el('span', { class: 'hotkey' }, 'Yellow:'), ' linked in the news. ', mine.length && !F.to ? [el('b', {}, 'Boxed:'), ' a school you follow. '] : '', el('a', { href: BASE + 'how-it-works/' }, 'More')].flat());
   $('#head').replaceChildren(...['Rank', 'Player', F.show === 'leaving' || F.show === 'committed' ? 'From' : 'Now at', 'Rating', F.to ? `Chance at ${team(F.to).n}` : 'Most likely to land at', ''].map(t => el('span', {}, t)));
   $('#list').replaceChildren(...(L.length ? L.slice(0, size).map(row) : [el('li', { class: 'empty' }, 'No players match these filters. ', el('a', { href: BASE, 'data-keep': '' }, 'Clear filters'))]));
   $('#rest').replaceChildren(...(L.length > size ? [el('button', { class: 'btn', onclick: () => { size += 200; drawList(); } }, `Show more (${(L.length - size).toLocaleString()} left)`)] : []));
@@ -265,7 +265,7 @@ function viewPlayer(p) {
   page(paint(el('div', { class: 'hero' }, el('div', { class: 'wrap' }, back(), el('p', { class: 'kick' }, p.t && team(p.t) ? el('a', { href: schoolUrl(p.t) }, teamName(p)) : teamName(p), ` ${p.pos}`), el('h1', {}, p.n),
     el('p', { class: 'bio' }, [YEAR[p.yr], p.ht && `${Math.floor(p.ht / 12)}′${p.ht % 12}″`, p.wt && `${p.wt} lb`, p.home, p.stars && `${p.stars}★ recruit`].filter(Boolean).join(', ')))), p.t),
   el('div', { class: 'wrap' }, el('div', { class: 'act' }, el('p', {}, status(p), ' ', lead), saveBtn(p, true), el('button', { class: 'btn', onclick: share }, 'Share')),
-    el('div', { class: 'nums' }, num(rating(p), 'Rating', p.g === 'OL' ? 'Against every FBS lineman, but kept nearer 50 because linemen have no public stats' : `Rates higher than this percent of FBS ${POS[p.g][1]} who played this season`), p.rank ? num('#' + p.rank, 'Overall', `Of ${all.toLocaleString()} players leaving, kickers and punters aside`) : null, p.prank ? num('#' + p.prank, POS[p.g][0], `Of ${at.toLocaleString()} ${POS[p.g][1]} leaving`) : null, num(p.src, p.src === 1 ? 'Outlet' : 'Outlets', 'Covering this player’s future')),
+    el('div', { class: 'nums' }, num(rating(p), 'Rating', `Out of 100, against FBS ${POS[p.g][1]}${p.g === 'QB' ? ' who played this season' : `, then weighted for position (${POS[p.g][0]} tops out at ${Math.round(100 * D.report.weights.worth[p.g])})`}`), p.rank ? num('#' + p.rank, 'Overall', `Of ${all.toLocaleString()} players leaving, kickers and punters aside`) : null, p.prank ? num('#' + p.prank, POS[p.g][0], `Of ${at.toLocaleString()} ${POS[p.g][1]} leaving`) : null, num(p.src, p.src === 1 ? 'Outlet' : 'Outlets', 'Covering this player’s future')),
     p.thin ? el('p', { class: 'note' }, 'This rating leans on fewer facts than most.') : null,
     el('div', { class: 'two' }, el('div', {},
       p.dest ? [el('h2', {}, 'Where they could land'), el('p', { class: 'note' }, 'The chance of each school, if the next stop is an FBS program. With 138 schools in play, even a favorite is often under 10%. ', el('span', { class: 'hotkey' }, 'Yellow'), ' comes from news reports, and the rest from how past transfers moved.'),
@@ -362,10 +362,11 @@ function viewHow() {
   const tr = (l, s) => el('tr', {}, el('td', {}, l), ['top1', 'top5', 'top10', 'top25'].map(k => el('td', {}, f(s[k])))), h = t => el('h2', {}, t), p = (...t) => el('p', {}, t), li = t => el('li', {}, t), b = t => el('b', {}, t);
   page(el('div', { class: 'wrap prose' }, back(), el('h1', {}, 'How it works'),
     p(`${NAME} reads public sports news, works out who is leaving, rates each player, and gives every FBS school a chance of landing them.`),
-    h('What the numbers mean'), el('ul', {}, el('li', {}, b('Rating'), ' runs from 0 to 100 and compares a player with every FBS player at the same position who got on the field this season, backups included. 50 is the middle, and 90 means higher than nine in ten. Offensive linemen are compared with every lineman on a roster, and their ratings are kept nearer 50 because they have no public stats to judge. News coverage does not count.'), el('li', {}, b('Rank'), ' puts the players who are leaving in order of rating, overall and at their position.'), el('li', {}, b('%'), ' beside a school is the chance that the player lands there, if the next stop is an FBS program.'), el('li', {}, b('Expected arrivals'), ' adds up every listed player’s chance of landing at a school.')),
+    h('What the numbers mean'), el('ul', {}, el('li', {}, b('Rating'), ' runs from 0 to 100 and compares a player with every FBS player at the same position who got on the field this season, backups included. It is then weighted by how much the position matters, so a great kicker rates below a great quarterback. Offensive linemen are compared with every lineman on a roster, and their ratings are kept nearer 50 because they have no public stats to judge. News coverage does not count.'), el('li', {}, b('Rank'), ' puts the players who are leaving in order of rating, overall and at their position.'), el('li', {}, b('%'), ' beside a school is the chance that the player lands there, if the next stop is an FBS program.'), el('li', {}, b('Expected arrivals'), ' adds up every listed player’s chance of landing at a school.')),
     h('Who is on the list'), p('Headlines and posts are matched to 2026 college rosters. A player is listed once an established outlet reports a departure, or two separate outlets do. The window runs January 4 to 13, 2027, and the NCAA does not publish the portal, so “leaving” means reported, not officially confirmed. Every player links to the stories behind the status.'),
     h('How the rating is worked out'), p(`The rating learns from ${a.n_train.toLocaleString()} real transfers after the 2021 to 2024 seasons. Position by position, it looks at stats, games, recruiting grade, class and program, and asks which players went on to bigger programs and bigger roles. It estimates how much a player would be worth to the next program, not only how well this season went, so a top recruit can rate high after a poor year.`),
-    p(`On ${a.n_test.toLocaleString()} transfers from last winter that it had never seen, the rating had a rank correlation of ${a.value.toFixed(2)} with how players turned out (1 is perfect, 0 is no better than chance). Recruiting grade alone managed ${a.grade_only.toFixed(2)}. It is weakest for offensive linemen (${r.rating.by_position.OL.value.toFixed(2)}), who have no public stats. Kickers and punters are ranked only against each other.`),
+    p(`On ${a.n_test.toLocaleString()} transfers from last winter that it had never seen, the rating had a rank correlation of ${a.value.toFixed(2)} with how players turned out (1 is perfect, 0 is no better than chance). Recruiting grade alone managed ${a.grade_only.toFixed(2)}. It is weakest for offensive linemen (${r.rating.by_position.OL.value.toFixed(2)}), who have no public stats. Kickers and punters get a position rank but no overall rank.`),
+    h('How position counts'), p(`The weights come from the NFL’s 2026 franchise tags, which track what teams pay the best players at each position. Quarterbacks can reach 100. The highest possible rating is ${Object.entries(r.weights.worth).filter(([g]) => g !== 'QB').sort((a, b) => b[1] - a[1]).map(([g, w]) => `${Math.round(100 * w)} for ${POS[g][1]}`).join(', ')}. We chose to keep the effect small.`),
     h('How the chances are worked out'), p('Each school’s chance comes from how past transfers moved: distance from home, program level, who recruited them in high school, how heavily a school uses the portal, and coaching changes. On last winter’s transfers, with no rumors used, this is how often the real school was on the list:'),
     el('div', { class: 'tbl' }, el('table', {}, el('thead', {}, el('tr', {}, ['', 'Top 1', 'Top 5', 'Top 10', 'Top 25'].map(x => el('th', { scope: 'col' }, x)))), el('tbody', {}, tr('This site', m), tr('Closest school to home', c), tr('Random guess', z)))),
     p('So the school at the top is usually not the final choice. With 138 schools to choose from, read these as odds, not predictions.'),

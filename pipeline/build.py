@@ -99,11 +99,15 @@ for p in ps:
 for l in pool.values(): l.sort()
 norm = NormalDist(); SURE = rr['by_position']['OL']['value'] / rr['all']['value']   # with no stats, a lineman's grade says less than half as much, so his rating stays that much nearer 50
 
+# What a position is worth: the NFL's 2026 franchise tags, in $ millions (NBC Sports, 27 February 2026). DL averages end and tackle, DB corner and safety.
+TAG = {'QB': 43.895, 'RB': 14.293, 'WR': 27.298, 'TE': 15.045, 'OL': 25.773, 'DL': (24.434 + 27.127) / 2, 'LB': 26.865, 'DB': (21.161 + 20.149) / 2, 'ST': 6.649}
+WORTH = {g: (v / TAG['QB']) ** 0.1 for g, v in TAG.items()}   # the 0.1 is a choice, not a measurement: position nudges a rating, it does not decide it
+
 
 def score(p):
     l = pool[p['g']]; s = (bisect_left(l, p['raw']) + bisect_right(l, p['raw'])) / 2 / len(l)
     if p['g'] == 'OL': s = norm.cdf(SURE * norm.inv_cdf(min(max(s, 0.001), 0.999)))
-    return 100 * s
+    return 100 * s * WORTH[p['g']]
 
 
 ids = [t for t in ctx]; W = model['w']; RK = {'link': rum['link'], 'visit': rum['visit']}
@@ -196,7 +200,7 @@ for x in sorted(items, key=lambda x: x['at'], reverse=True):
     if len(feed) >= 400: break
 log = J('collect_log.json')
 doc = {'at': NOW.strftime('%Y-%m-%dT%H:%M:%SZ'), 'window': WINDOW, 'season': SEASON, 'players': out, 'teams': T, 'feed': feed, 'labels': D.LABEL, 'read': {'items': len(items), 'feeds': log['feeds'], 'failed': len(log['failed']), 'x': log['x'], 'cfbd': log.get('cfbd', 0), 'collected': log['at']},
-       'report': {'destination': report['destination'], 'rumors': rum['report'], 'rating': {'all': rr['all'], 'by_position': rr['by_position']}, 'weights': {'link': rum['link'], 'visit': rum['visit']}}}
+       'report': {'destination': report['destination'], 'rumors': rum['report'], 'rating': {'all': rr['all'], 'by_position': rr['by_position']}, 'weights': {'worth': {g: round(w, 3) for g, w in WORTH.items()}, 'link': rum['link'], 'visit': rum['visit']}}}
 def clean(v):
     """NaN is legal in Python's JSON but not in a browser's."""
     if isinstance(v, float) and not math.isfinite(v): return None

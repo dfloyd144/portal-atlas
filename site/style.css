@@ -90,8 +90,8 @@ input[type="search"], select { height: 44px; padding: 0 12px; border: 1px solid 
 .from { display: flex; gap: 9px; align-items: center; text-decoration: none; line-height: 1.25; } .from[href]:hover { text-decoration: underline; }
 .rate { text-align: center; } .rate b { display: block; font-size: 28px; line-height: 1; font-weight: 700; } .rate small { display: none; }
 .land { display: flex; flex-wrap: wrap; gap: 5px 14px; align-items: center; } .land .lead { color: var(--ink-2); font-size: 15px; }
-.ch { display: inline-flex; align-items: center; font-size: 18px; line-height: 22px; white-space: nowrap; } .ch .sn { display: none; } .ch b { padding: 0 6px; font-weight: 700; } .ch.hot b { background: var(--flag); color: #111; } .ch.own { outline: 2px solid var(--ink); outline-offset: 1px; }
-.ch.full .sn { display: inline; padding-left: 8px; font-family: var(--text); font-size: 15px; }
+.ch { display: inline-flex; align-items: center; font-size: 18px; line-height: 22px; white-space: nowrap; } .ch b { padding: 0 6px; font-weight: 700; } .ch.hot b { background: var(--flag); color: #111; } .ch.own { outline: 2px solid var(--ink); outline-offset: 1px; }
+.from .bug, .ch.full .bug { padding: 0 9px; font-size: 17px; line-height: 25px; } .from .bug { flex: 0 1 auto; }
 /* a solid block is where a player is, or has committed to; an outlined one is only a school he might pick */
 .from { font-weight: 600; } .land:not(.set) .bug { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--mute), inset 0 -4px 0 var(--c); line-height: 20px; padding-bottom: 3px; }
 .lab { display: none; font-size: 13px; font-weight: 400; color: var(--mute); } #saved .lab { display: inline; } #saved .land .lab { flex-basis: 100%; }
