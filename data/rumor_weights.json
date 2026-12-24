@@ -1,47 +1,55 @@
 {
- "facts": 0.9435,
- "link": 1.3751,
- "visit": 4.9529,
+ "facts": 0.8685,
+ "link": 2.6266,
+ "visit": 5.6287,
  "report": {
-  "players": 173,
-  "with_rumors": 33,
+  "players": 485,
+  "with_rumors": 64,
   "facts_only": {
-   "top1": 0.15,
-   "top5": 0.214,
-   "top10": 0.289
+   "top1": 0.115,
+   "top5": 0.19,
+   "top10": 0.285
   },
   "with_rumor_weights": {
-   "top1": 0.191,
-   "top5": 0.301,
-   "top10": 0.358
+   "top1": 0.173,
+   "top5": 0.252,
+   "top10": 0.338
   },
   "rumored_players_facts_only": {
-   "top1": 0.212,
-   "top5": 0.242,
-   "top10": 0.394
+   "top1": 0.125,
+   "top5": 0.219,
+   "top10": 0.328
   },
   "rumored_players_with_weights": {
-   "top1": 0.424,
-   "top5": 0.697,
-   "top10": 0.758
+   "top1": 0.562,
+   "top5": 0.688,
+   "top10": 0.734
   },
   "logloss": [
-   4.174,
-   3.952
+   4.367,
+   4.157
   ],
   "mentions": {
+   "idea": {
+    "n": 19,
+    "came_true": 0.263
+   },
+   "lead": {
+    "n": 5,
+    "came_true": 0.8
+   },
    "link": {
-    "n": 17,
-    "came_true": 0.353
+    "n": 7,
+    "came_true": 0.429
    },
    "visit": {
-    "n": 30,
-    "came_true": 0.533
+    "n": 69,
+    "came_true": 0.493
    }
   },
   "commit_headlines": [
-   173,
-   169
+   485,
+   477
   ]
  }
 }

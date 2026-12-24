@@ -13,11 +13,18 @@ for p in P:
     check(p['news'] and all(x['u'].startswith('https://') for x in p['news']), f'{n}: no linked story')
     if p['st'] in ('portal', 'rumor'):
         s = sum(p['odds'].values()); check(0.9 < s < 1.01, f'{n}: chances add to {s:.2f}'); check(p['t'] not in p['odds'], f'{n}: current school in the list'); check([x['p'] for x in p['dest']] == sorted((x['p'] for x in p['dest']), reverse=True), f'{n}: list out of order')
+    if p.get('trend'):   # the last point of the trend is the chance shown now
+        q = p['trend']; check(all(abs(v - p['odds'].get(t, 0)) < 0.002 for t, v in zip(q['t'], q['d'][-1][1])), f'{n}: trend does not end at the current chances'); check([a for a, _ in q['d']] == sorted(a for a, _ in q['d']), f'{n}: trend dates out of order')
     if p['st'] == 'committed': check(p.get('to') and p['to'] != p['t'], f'{n}: committed nowhere')
 ids = {p['id']: p for p in P}
 for t, v in T.items():
     check(v['pos'] and all(0 <= old <= n for n, old in v['pos'].values()), f"{v['n']}: roster counts are off"); check(v['out'] == sum(p['t'] == t and p['st'] in ('portal', 'committed') for p in P), f"{v['n']}: leaving count is off")
     for k, (n, gone, old, who, _) in v['made'].items(): check(n > 0 and gone + old <= n * 1.05 + 25, f"{v['n']}: more {k} leaving than there was"); check(all(ids[i]['t'] == t and ids[i]['st'] in ('portal', 'committed') for i in who), f"{v['n']}: {k} credited to a player who is not leaving")
+# a false report that was corrected stays out: the player is not shown as leaving, and the story is not in his news, unless a direct source reported it since
+for c in json.loads((ROOT / 'data/corrections.json').read_text(encoding='utf-8')):
+    p = ids.get(c['id'])
+    if p and p['st'] in ('portal', 'committed', 'rumor'): check(any(x['at'] > c['since'] for x in p['news']), f"{c['name']}: listed on a corrected report")
+    check(not any(c['id'] in f['p'] and f['w'] == 'portal' and f['at'] <= c['since'] for f in d['feed']), f"{c['name']}: a corrected story is in the news feed")
 # ratings follow the model's grade alone: at one position a better grade never rates lower, however much coverage either player gets
 raw = {p['id']: p['raw'] for p in json.loads((ROOT / 'data/players.json').read_text(encoding='utf-8'))}
 for g in {p['g'] for p in P}:

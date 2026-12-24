@@ -6,11 +6,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import NormalDist
 import destination as D
-from history import nkey, voices
-from reader import Reader
+from history import COUNTS, nkey, same, standing, voices
+from reader import Reader, SOFT
 ROOT = Path(__file__).resolve().parent.parent; DATA = ROOT / 'data'
 J = lambda n: json.loads((DATA / n).read_text(encoding='utf-8'))
-NOW = dt.datetime.now(dt.timezone.utc); SEASON = 2026
+NOW = dt.datetime.now(dt.timezone.utc); SEASON = 2026; TWO_DAYS = (NOW - dt.timedelta(hours=48)).strftime('%Y-%m-%dT%H:%MZ')
 WINDOW = {'opens': '2027-01-04', 'closes': '2027-01-13'}
 # Outlets with named reporters and an editor. One report from any of these is enough; elsewhere (Yahoo mostly reprints others) it takes two
 # outlets with two different stories.
@@ -38,13 +38,33 @@ for x in items:
 
 count = lambda l: voices((a[0]['s'], a[0]['t']) for a in l)   # separate reports, not reprints
 
+# Newsrooms with their own portal reporters. A wire story or a rewrite can pass a hoax along: in December 2026 Reuters and many papers carried
+# a Tennessee quarterback's exit that came from a fake ESPN account. A real exit by a well-known player reaches one of these within the hour.
+DIRECT = re.compile(r'^(ESPN|On3|247Sports|CBS Sports|Rivals|The Athletic|CollegeFootballData)\b|^The New York Times')
+direct = lambda x: bool(DIRECT.match(x['s'])) or x['k'] in ('x', 'list')
+known = lambda i, e: (P[i].get('grade') or 0) >= 80 or count(e) >= 6   # a four- or five-star recruit, or widely covered
+# "refutes report that he's transferring", "debunks transfer portal report"
+DENY = re.compile(r"\b(refutes?|debunks?|disputes?|denies|shoots? down|shuts? down|false|fake|bogus|inaccurate|untrue|not true)\b.{0,40}\b(reports?|rumou?rs?|transfer\w*|portal|leaving)\b|\b(reports?|rumou?rs?)\b.{0,30}\b(false|fake|bogus|inaccurate|untrue|not true)\b", re.I)
+FIX = {c['id']: c for c in J('corrections.json')}; void = set()
+
+
+def sift(i, e):
+    """Drops reports of a departure that were denied or corrected. Later reports still count, so a player who does leave is listed then."""
+    leave = lambda a: a[1]['status'] == 'portal'
+    told = max((x['at'] for x, r in e if DENY.search(x['t']) and not (r['status'] == 'portal' and r['firm'] and not re.search(r'report|rumou?r', x['t'], re.I))), default=''); fix = FIX.get(i)
+    # a denial wipes out earlier second-hand reports; a hand-made correction wipes out every earlier one, and later ones need a direct source
+    bad = [a for a in e if leave(a) and (told and a[0]['at'] <= told and not direct(a[0]) or fix and (a[0]['at'] <= fix['since'] or not direct(a[0])))]
+    copies = {same(a[0]['t']) for a in bad}; bad += [a for a in e if leave(a) and a not in bad and same(a[0]['t']) in copies and not direct(a[0])]
+    void.update((i, a[0]['u']) for a in bad); return [a for a in e if (i, a[0]['u']) not in void]
+
 
 def verdict(i, e):
     """Status of one player from everything read about them, newest firm report first."""
     e = sorted(e, key=lambda a: a[0]['at']); good = lambda a: (bool(TRUST.match(a[0]['s'])) and not PODCAST(a[0])) or a[0]['k'] in ('x', 'list')
     def enough(l): return any(good(a) for a in l) or count(l) >= 2
-    # once one report names the school or position, the others about the same name count too
-    if any(a[1]['sure'] for a in e): e = [(x, {**r, 'sure': not r['clash']}) for x, r in e]
+    # once one report of a move names the school or position, the others about the same name count too. A passing mention does not vouch for them:
+    # a headline that Cam Coleman is entering names no school, and a story about Texas's Cam Coleman playing on does not make it his
+    if any(a[1]['sure'] and a[1]['status'] != 'mention' for a in e): e = [(x, {**r, 'sure': not r['clash']}) for x, r in e]
     port = [a for a in e if a[1]['status'] == 'portal' and a[1]['firm'] and a[1]['sure']]
     soft = [a for a in e if a[1]['status'] == 'portal' and not a[1]['firm'] and a[1]['sure']]
     stay = [a for a in e if a[1]['status'] == 'staying' and a[1]['firm'] and a[1]['sure'] and not (a[1]['list'] and ' portal' not in a[0]['t'].lower())]
@@ -60,6 +80,10 @@ def verdict(i, e):
             to = max(ok, key=lambda t: (ok[t][0][0]['at'], count(ok[t]))); return 'committed', ok[to], to
     last = lambda l: l[-1][0]['at'] if l and enough(l) else ''
     best = max((last(port), 'portal', port), (last(stay), 'staying', stay), (last(draft), 'draft', draft), key=lambda a: a[0])
+    # a well-known player waits for a direct source, or for two separate reports to stand two days without being knocked down
+    seen_ = any(direct(a[0]) and re.search(r'\b(portal|transfer\w*)\b', a[0]['t'], re.I) and not SOFT.search(nkey(a[0]['t'])) for a in e)
+    held = best[1] == 'portal' and known(i, e) and not seen_ and not (count(port) >= 2 and port[0][0]['at'] < TWO_DAYS)
+    if best[0] and held: return 'rumor', port, None
     if best[0]:
         # a single stray line never beats a pile of reports the other way
         # (unless it says outright that the name came out of the portal)
@@ -87,6 +111,8 @@ if f.exists():
 
 rows = []
 for i, e in ev.items():
+    e = sift(i, e)
+    if not e: continue
     st, l, to = verdict(i, e)
     if st: rows.append((P[i], st, l, to, sorted(e, key=lambda a: a[0]['at'])))
 srcs = {r[0]['id']: count([a for a in r[4] if a[0]['k'] != 'list']) for r in rows}   # being on a list is not coverage
@@ -113,17 +139,34 @@ def score(p):
 ids = [t for t in ctx]; W = model['w']; RK = {'link': rum['link'], 'visit': rum['visit']}
 
 
+def worth_of(named):
+    """What the reports about one school are worth. A visit counts for about twice a link, and an opinion piece for nothing."""
+    by = defaultdict(set)
+    for k, v in named.items(): by[COUNTS[k]] |= v
+    return sum(RK[k] * math.log1p(voices(v)) for k, v in by.items())
+
+
 def odds(p, e):
     """Chance of each FBS school, given that he lands at one: the facts model, then every school named in the news."""
     alts = [t for t in ids if t != p['t']]; rec = {'schools': p.get('sch') or []}
     X = [D.row(p, p['t'], p['fit'] if p['fit'] is not None else -5, rec, teams, t, ctx[t], SEASON, p.get('ll'), [tuple(c) for c in p['career']]) for t in alts]
-    base = D.softmax([sum(w * x for w, x in zip(W, r)) for r in X]); named = defaultdict(lambda: defaultdict(set))
+    base = D.softmax([sum(w * x for w, x in zip(W, r)) for r in X]); lb = [rum['facts'] * math.log(max(b, 1e-6)) for b in base]; heard = []
     for x, r in e:
         for s, k in r['schools']:
-            k = 'link' if k in ('lead', 'commit') else k
-            if s in tid and s != p['team'] and k in RK: named[tid[s]][k].add((x['s'], x['t']))
-    u = [rum['facts'] * math.log(max(b, 1e-6)) + sum(RK[k] * math.log1p(voices(v)) for k, v in named[t].items()) if t in named else rum['facts'] * math.log(max(b, 1e-6)) for t, b in zip(alts, base)]
-    pr = D.softmax(u); mean = [sum(c) / len(c) for c in zip(*X)]; out = []
+            if s in tid and s != p['team'] and (k in COUNTS or k == 'off'): heard.append((x['at'], tid[s], k, x['s'], x['t']))
+    def after(when):
+        """The chances once every story up to a moment is in."""
+        named = defaultdict(lambda: defaultdict(set))
+        for at, t, k, src, title in standing([h for h in heard if h[0] <= when]): named[t][k].add((src, title))
+        return named, D.softmax([l + worth_of(named[t]) if t in named else l for t, l in zip(alts, lb)])
+    named, pr = after('9')
+    if not named: heard = []
+    # how the chances moved: the same sum replayed at the last story of each day, for four schools (those with a report first, then the likeliest) and the one that has fallen furthest
+    days = {at[:10]: at for at in sorted(a[0] for a in heard)}; steps = [('', after('')[1])] + [(at, after(at)[1]) for at in days.values()]
+    order = sorted(range(len(alts)), key=lambda i: -pr[i]); told = [i for i in order if alts[i] in named][:4]; top = sorted(told + [i for i in order if i not in told][:4 - len(told)], key=lambda i: -pr[i]); fell = max((i for i in order if i not in top), key=lambda i: max(q[i] for _, q in steps) - pr[i])
+    if max(q[fell] for _, q in steps) - pr[fell] >= 0.03: top.append(fell)
+    trend = {'t': [alts[i] for i in top], 'd': [[at, [round(q[i], 4) for i in top]] for at, q in steps]} if heard else None
+    mean = [sum(c) / len(c) for c in zip(*X)]; out = []
     for t, q, b, r in sorted(zip(alts, pr, base, X), key=lambda a: -a[1])[:12]:
         why = sorted(((w * (v - m), n) for w, v, m, n in zip(W, r, mean, D.NAMES)), reverse=True)
         tags = [n for c, n in why if c > 0.15 and n in D.LABEL]
@@ -133,7 +176,7 @@ def odds(p, e):
         if ctx[t]['st'].get(p['st'], 0) < 3: tags = [n for n in tags if n != 'state_pull']   # one or two is not a pipeline
         d = D.miles(p.get('ll'), teams[t]['ll'])
         out.append({'t': t, 'p': round(q, 4), 'b': round(b, 4), 'why': list(dict.fromkeys(tags))[:4], 'mi': round(d) if d is not None else None, 'hs': ctx[t]['st'].get(p['st'], 0) if p['st'] else 0, **({'news': {k: voices(v) for k, v in named[t].items()}} if t in named else {})})
-    return out, dict(zip(alts, pr))
+    return out, dict(zip(alts, pr)), trend
 
 
 # A player's transfer is the subject here, not his legal or medical history: such headlines keep their link but not their wording
@@ -156,8 +199,10 @@ for p, st, l, to, e in rows:
     if g and g >= 60: o['grade'] = g; o['stars'] = 5 if g >= 90 else 4 if g >= 80 else 3 if g >= 70 else 2
     if not p['t'] or not p.get('stats'): o['thin'] = 1
     if to: o['to'] = tid.get(to, to)
+    if st == 'rumor' and any(r['firm'] for x, r in l if r['status'] == 'portal'): o['held'] = 1   # reported as fact, but not yet by a newsroom with its own portal reporters
     if st in ('portal', 'rumor'):
-        o['dest'], pr = odds(p, e)
+        o['dest'], pr, trend = odds(p, e)
+        if trend: trend['d'][0][0] = min(o['first'], trend['d'][1][0][:10] + 'T00:00Z'); o['trend'] = trend
         o['odds'] = {t: round(q, 4) for t, q in pr.items() if q >= 0.001}   # every school with at least a 1-in-1,000 chance
         for t, q in pr.items(): pull[t].append((q, p['id']))
     out.append(o)
@@ -192,7 +237,7 @@ T = {t: {'n': v['name'], 'slug': addr(v['name']), 'full': v['full'], 'ab': v['ab
          **({'hc': ctx[t]['coach']} if t in ctx and ctx[t]['coach'] else {})} for t, v in teams.items() if t in ctx}
 keep = {o['id'] for o in out}; feed = []; seen = set()
 for x in sorted(items, key=lambda x: x['at'], reverse=True):
-    rs = [r for r in R.read(x['t'], x.get('h')) if r['p']['id'] in keep]; k = nkey(x['t'])[:70]
+    rs = [r for r in R.read(x['t'], x.get('h')) if r['p']['id'] in keep and (r['p']['id'], x['u']) not in void]; k = nkey(x['t'])[:70]
     if not rs or k in seen: continue
     if LEGAL.search(x['t']): continue
     seen.add(k); kind = next((s for s in ('committed', 'portal', 'staying', 'draft') if any(r['status'] == s and r['firm'] for r in rs)), 'rumor')

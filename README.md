@@ -50,7 +50,8 @@ Tested on last winter's transfers, which the models had not seen. The site's "Ho
 - Destination: the real school was first 10% of the time, in the top 5 21%, in the top 10 29%. Picking the closest schools to home gets 4%, 12% and 19%.
 - Rating: rank correlation of 0.54 with how players turned out, against 0.23 for recruiting grade alone. Offensive linemen are weakest, at 0.24.
 - The rating is a percentile among FBS players at the position who played this season, times a position weight from the NFL's 2026 franchise tags (`TAG` in `build.py`; the strength, 0.1, is a judgment call). News coverage is left out on purpose: it raised the correlation a little on 173 covered players (0.37 to 0.43), but it rated players by fame.
-- Rumor weights come from only 33 players who had rumors, so they may shift.
+- False reports: `data/corrections.json` voids every departure report about a player up to `since`; after that only an outlet with its own portal reporters (`DIRECT` in `build.py`) can list him again.
+- News moves the odds by what it says (`says()` in `reader.py`): visits most, reported interest or predictions about half as much, opinion pieces not at all, and a canceled visit erases earlier reports. Weights come from 64 of last winter's transfers, so they may shift. This did not measurably beat the older version, which also counted opinion (error 4.16 against 4.15); it was chosen because every move now traces to actual reporting.
 
 ## Sources
 

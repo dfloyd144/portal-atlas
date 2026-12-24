@@ -41,6 +41,17 @@ MAYBE = re.compile(r"\b(chance|must|why|should|claims?|can|how|need(s)?|want(s)?
 LEAD = re.compile(r"\b(favou?rites?|leads?|leader|leading|front-?runners?|crystal ball|prediction|predicted|expected to land|trending|top choice|team to beat)\b")
 VISIT = re.compile(r"\b(visit(s|ed|ing)?|on campus|in town|host(s|ed|ing)?|official)\b")
 LINK = re.compile(r"\b(interest(ed)?|targets?|targeting|contact(ed)?|landing spots?|destinations?|fits?|pursu(e|es|ing|it)|linked|eyeing|suitors?|in the mix|finalists?|top (3|5|three|five)|offers?|reunion|connection|perfect)\b")
+# What a headline says about a school decides how much it counts (fit_rumors.py measures each kind). From strongest to weakest:
+#   visit: a trip is set, under way or done     lead: someone predicts the school or calls it the favorite
+#   link: reported contact or interest          idea: a writer's suggestion ("top landing spots", "why X should pursue him"), which is not reporting
+CONTACT = re.compile(r"\b(linked|interest(ed)?|contact(ed|s)?|in touch|heard from|hearing from|offer(s|ed)?|finalists?|final (two|three|four|five|\d)|in the mix|pursuing|pursuit|pursues|rumou?red|suitors?|making a push|makes? (a )?push|narrow(s|ed)|(?<!worth )considering|down to)\b")
+IDEA = re.compile(r"\b(landing spots?|destinations?|fits?|should|shouldn't|could|would|may|might|must|why|what if|how|perfect|ideal|best|potential(ly)?|possible|candidates?|names? to know|opens? the door|makes sense|take a chance|boom or bust|connection|reunion|warns?|pass|wish ?list|legitimate|recruiting history)\b|\?")
+# a rumored destination is a report even though "destination" usually marks a list
+TOLD = re.compile(r"\b(linked (to|with)|rumou?red destination|has (contacted|offered)|(shows?|showing|expresse[sd]) interest|expected to be in the mix)\b")
+STATS = re.compile(r"\b(nation's |team's |acc's |sec's )?leading (rusher|tackler|receiver|passer|running back|scorer|returner|sacker)s?\b|\bleads? (the )?(nation|team|league|conference|sec|acc|big ten|big 12)\b")
+NOT_GOING = re.compile(r"\b(no longer|won t|will not|not|cancel(s|led|ed)?|lost|loses|skips?|scraps?|called off) (\w+ ){0,3}(visit(s|ing)?|interested|pursuing|considering|hosting)\b|\blost visit\b|\b(should|must|needs? to) (pass|avoid|stay away)\b|\bwhy (the )?\w+ should(n t| not)\b|\bagainst (pursuing|adding|signing|taking)\b|\brul(es|ed|ing) out\b|\bout of the (running|mix)\b|\bturn(s|ed) down\b|\bmiss(es|ed)? (out )?on\b")
+OFF = re.compile(r"\bno longer (\w+ ){0,2}visit(ing)?\b|\bcancel(s|led|ed)? (\w+ ){0,4}visits?\b|\b(lost|loses) (\w+ )?visit\b|\brul(es|ed) out\b|\bout of the running\b|\bturn(s|ed) down\b")
+HOPED = re.compile(r"\b(eyeing|hopes?|hoping|working to|trying to|wants?|could (?!take)|might|may|should|seeks?|seeking|push(ing)? for)\b[^.;|]{0,40}\bvisits?\b")
 VAGUE = re.compile(r'\b(stay.or.go|decisions?\b.*\bothers|stay or leave)\b')
 # someone else's move: "A sends message after B enters the portal", "why A never left"
 AFTER = re.compile(r"\b(after|following|as|with|amid|on|about|over|regarding)\b")
@@ -125,6 +136,23 @@ class Reader:
         elif re.search(r'\bdeclar\w* for\b.*\bdraft\b', low): st = 'draft'
         return [{'p': p, 'status': st, 'firm': firm and st != 'mention', 'sure': bool(p['t']), 'clash': False, 'list': False, 'schools': schools}] if st else []   # below FBS it needs a second report that names the school
 
+    def says(self, low, text, key, t, a, b):
+        """What one headline says about one school: 'visit', 'lead', 'link', 'idea', 'off' when a visit or interest has ended, or None when it is no sign either way."""
+        at = text.find(key); pre, post = text[:a], text[b:]
+        if re.search(r"\b(former|ex|formerly)( \w+)? $", pre) or re.match(r" (transfers|native|commit|decommit|signee|alum|schools?)\b", post): return None   # his old school, or "LSU transfers"
+        if at >= b and re.fullmatch(r"( (s|starting|star|elite|former|transfer|qb|quarterback|\d|[a-z]{1,2}|receiver|linebacker|edge|safety|cornerback|running back|starter|standout))* ?", text[b:at]): return None   # "Hawaii's Jaron-Keawe Sagapolutele" says where he is from
+        if re.search(r"\b(over|instead of|rather than|unlike) (the )?$", pre): return None
+        if OFF.search(text) and not low.rstrip().endswith('?'): return 'off'
+        if NOT_GOING.search(text) or re.search(r"\bnot (named )?" + re.escape(key), text) or re.search(r"\bshouldn t be\b", text): return None
+        if re.search(r"\bamid (the )?$", pre) and re.match(r" (rumou?rs|interest|buzz|links?|talk)\b", post): return 'link'
+        visit, lead = VISIT.search(low), LEAD.search(STATS.sub(' ', low))
+        if visit and not low.rstrip().endswith('?'): return 'link' if HOPED.search(low) else 'visit'
+        if TOLD.search(low): return 'link'
+        if AIMLESS.search(low): return 'idea'
+        if lead and not low.rstrip().endswith('?'): return 'lead'
+        if CONTACT.search(low) and not IDEA.search(low): return 'link'
+        return 'idea' if LINK.search(low) else None
+
     def read(self, title, hint=None):
         """-> [{player, status, firm, sure, schools: [(school, kind)]}] for one headline or post."""
         low = title.lower().replace('’', "'").replace('‘', "'").replace('reportedly ', ''); text = nkey(re.sub(r"'s\b", ' ', title.replace('’', "'")).replace('-', ' ')); found = self.players_in(text, hint); out = []
@@ -154,7 +182,7 @@ class Reader:
                         if not any(gap(m) < e < a for e in ends) and not re.search(r'\b(over|from|and)\b', pre[m[-1].end():]) and not UNDONE.search(text[:a - len(pre) + m[-1].start()]) and not TAIL.search(text[b:]) and not ENTERS.search(low): com = t
                     elif (m := list(PICKS.finditer(pre))) and len(pre) - m[-1].end() <= 3 and at < a: com = t
                     elif a < at and (m := ADDS.search(text[b:at])) and m.start() <= 22 and not NOT_HIM.search(text[b + m.end():at]) and not NOT_YET.search(text[at + len(key):]) and not re.search(r'\bportal\b.*\b(enter|plan)', low): com = t
-                if com and not soft and MOVING.search(text) and not MAYBE.search(text) and not LEAD.search(low) and not AIMLESS.search(low) and 'visit' not in low and not low.rstrip().endswith('?'): st, firm = 'committed', True; schools.append((com, 'commit'))
+                if com and not soft and MOVING.search(text) and not MAYBE.search(text) and not LEAD.search(STATS.sub(' ', low)) and not AIMLESS.search(low) and 'visit' not in low and not low.rstrip().endswith('?'): st, firm = 'committed', True; schools.append((com, 'commit'))
                 elif ENTER.search(low) or re.search(r'\bportal\b|\btransfer', low):
                     ent = bool(ENTER.search(low)); st = 'portal' if ent or len(found) == 1 else 'mention'; firm = bool(ent and FIRM.search(mine) and not soft)
                     if re.search(r'\b(why|must|should|how)\b', low) and not firm: st = 'mention'
@@ -163,8 +191,10 @@ class Reader:
                     tail = text[at + len(key):] if at >= 0 else ''
                     if NEVER.search(low) or ((m := AFTER.search(tail)) and not ENTER.search(tail[:m.start()]) and ENTER.search(tail) and ENTER.search(tail).start() > m.start() and any(text.find(k2) > at + len(key) + m.start() for _, _, _, k2 in found if k2 != key)): st, firm = 'mention', False
             if st in ('portal', 'mention', None):
-                kind = 'lead' if LEAD.search(low) else 'visit' if VISIT.search(low) else 'link' if LINK.search(low) else None
-                if kind and (MOVING.search(text) or st == 'portal'): schools += [(t, kind) for t, _, _ in others]
+                if MOVING.search(text) or st == 'portal':
+                    for t, a, b in others:
+                        k = self.says(low, text, key, t, a, b)
+                        if k: schools.append((t, k))
             if st is None and not schools: continue
             # "Rutgers CB Mikey Munn" when our Mikey Munn plays elsewhere: probably not the same person
             pre = text[max(0, text.find(key) - 40):max(0, text.find(key))]; clash = not team_ok and any(t != p['team'] and b > text.find(key) - 26 and a < text.find(key) for t, a, b in T) and not re.search(r'\b(former|ex|transfer)\b', pre) and st != 'committed'

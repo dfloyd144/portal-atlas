@@ -78,6 +78,13 @@ C = [('NC State quarterback CJ Bailey plans to enter NCAA transfer portal', '1',
 R.namesakes(['LSU DC Greg Wilfred officially departing for Ohio State', 'Kentucky QB enters portal'])   # a coach with a player's name
 C += [("Buckeyes Target LSU Transfers After Adding Greg Wilfred", None, None, None, None), ("West Virginia WR Greg Wilfred plans to enter transfer portal", "23", "portal", True, [])]
 bad = 0
+K = [('Baylor transfer QB DJ Lagway set to visit Texas', 'Texas', 'visit'), ('Baylor QB transfer DJ Lagway checks out Texas, could take several more visits', 'Texas', 'visit'), ('Transfer QB DJ Lagway no longer visiting Texas', 'Texas', 'off'),
+     ('Oregon a favorite for Baylor transfer QB DJ Lagway', 'Oregon', 'lead'), ('LSU linked to Baylor transfer QB DJ Lagway', 'LSU', 'link'), ('Oregon has contacted Baylor transfer QB DJ Lagway', 'Oregon', 'link'),
+     ('DJ Lagway Enters Transfer Portal! Top 5 Landing Spots: Arkansas, Texas & More', 'Texas', 'idea'), ('Why UCLA should pursue DJ Lagway in transfer portal', 'UCLA', 'idea'), ('Could Oregon target Baylor transfer DJ Lagway?', 'Oregon', 'idea'),
+     ("Auburn: DJ Lagway TRANSFER Portal Fits, Why the Tigers Should PASS", 'Auburn', None), ('Ex-Florida QB DJ Lagway predicted to transfer within SEC', 'Florida', None), ("Texas Hosting Star Transfer Portal Target and It's Not DJ Lagway", 'Texas', None)]
+for title, school, kind in K:   # what a story says about a school decides how much it counts
+    got = {s: k for r in R.read(title) if r['p']['id'] == '8' for s, k in r['schools']}.get(school)
+    if got != kind: bad += 1; print('FAIL', title, '->', got, 'not', kind)
 for title, pid, st, firm, sch in C:
     r = R.read(title); got = r[0] if r else None
     ok = (got is None) if pid is None else bool(got and got['p']['id'] == pid and got['status'] == st and (firm is None or got['firm'] == firm) and (sch is None or {s for s, _ in got['schools']} == set(sch)))
@@ -87,5 +94,5 @@ S = [("Ka'Morreun Pimpton News: Entering transfer portal", '37', 'portal', True)
 for title, pid, st, firm in S:
     r = R.short(title); got = r[0] if r else None
     if not ((got is None) if pid is None else bool(got and got['p']['id'] == pid and got['status'] == st and got['firm'] == firm)): bad += 1; print('FAIL', title, '->', got and (got['p']['id'], got['status'], got['firm']))
-C += S
+C += S + K
 print(len(C) - bad, 'of', len(C), 'headlines read correctly'); sys.exit(bad > 0)

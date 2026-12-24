@@ -1,4 +1,4 @@
-"""Last winter's headlines for 320 of the best real transfers, to measure what rumors were worth. Run once."""
+"""Last winter's headlines for 1,020 of the best real transfers, to measure what rumors were worth. Run once."""
 import csv, json, random, sys, time, html, email.utils, urllib.parse
 import xml.etree.ElementTree as ET
 from espn import get, pmap
@@ -9,7 +9,7 @@ c = []
 for i, p in R[2025].items():
     q = R[2026].get(i)
     if q and q['team'] != p['team'] and q['t'] and p['t'] and p['g'] and p['g'] != 'ST': c.append((prod(p) + S(p, 'general.gamesPlayed') / 6, i))
-c.sort(reverse=True); ids = [i for _, i in c[:320]]
+c.sort(reverse=True); ids = [i for _, i in c[:1020]]
 
 
 def one(i):

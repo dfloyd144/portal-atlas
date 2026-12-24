@@ -115,6 +115,22 @@ def feats(p, last, rec, teams, y, nseasons):
             prod(last), S(last, 'general.gamesPlayed'), p['ht'] or 0, p['wt'] or 0, nseasons]
 
 
+def same(t):
+    """A headline boiled down so that copies of one story match, even when a link is tacked on the end."""
+    return nkey(re.sub(r'(https?://)?\S+\.\S+/\S*', ' ', t))[:80]
+
+
+COUNTS = {'visit': 'visit', 'link': 'link', 'lead': 'link'}   # which kinds of story move the odds, and the weight each uses; opinion pieces ('idea') do not
+
+
+def standing(heard):
+    """Reports that still count, from (time, school, kind, outlet, headline). A cancelled visit wipes out what came before it about that school."""
+    end = {}
+    for at, t, k, *_ in heard:
+        if k == 'off': end[t] = max(at, end.get(t, ''))
+    return [h for h in heard if h[2] in COUNTS and h[0] > end.get(h[1], '')]
+
+
 def voices(pairs):
     """Separate reports among (outlet, headline) pairs. One story carried by 14 local TV sites is one report, and so is one outlet writing twice."""
-    pairs = list(pairs); return min(len({s for s, _ in pairs}), len({nkey(t)[:80] for _, t in pairs})) if pairs else 0
+    pairs = list(pairs); return min(len({s for s, _ in pairs}), len({same(t) for _, t in pairs})) if pairs else 0
